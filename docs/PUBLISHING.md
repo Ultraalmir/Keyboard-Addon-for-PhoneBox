@@ -90,7 +90,13 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-O workflow **Release**, acionado por tags `v*`, primeiro exige que a tag corresponda à versão do aplicativo, do launcher e de `ProductInfo.Version`, e que o changelog contenha uma data válida para essa versão. Em seguida, analisa a sintaxe dos helpers, compila os dois executáveis Windows x64 autocontidos, valida o inventário e os hashes internos do ZIP, gera `SHA256SUMS.txt` e publica os dois assets na página **Releases** do GitHub. O launcher `Abrir-Configuracoes.exe` é incluído no ZIP oficial com ícone incorporado. O comando de publicação usa `--verify-tag` para confirmar que a tag existe.
+O workflow **Release**, acionado por tags `v*`, primeiro exige que a tag corresponda à versão do aplicativo, do launcher e de `ProductInfo.Version`, e que o changelog contenha uma data válida para essa versão. Em seguida, analisa a sintaxe dos helpers, compila os dois executáveis Windows x64 autocontidos, valida o inventário e os hashes internos do ZIP, gera `SHA256SUMS.txt`, assina digitalmente o checksum com RSA-PSS/SHA-256 e publica o ZIP, o checksum e a assinatura na página **Releases** do GitHub. O launcher `Abrir-Configuracoes.exe` é incluído no ZIP oficial com ícone incorporado. O comando de publicação usa `--verify-tag` para confirmar que a tag existe.
+
+### Chave de assinatura do atualizador
+
+O atualizador verifica a assinatura RSA-PSS de `SHA256SUMS.txt` usando a chave pública fixada em `UpdateManager.cs`. A chave privada correspondente nunca deve ser adicionada ao repositório. Antes da primeira Release com este mecanismo, configure em **Settings → Secrets and variables → Actions** o secret de repositório `PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY`, contendo o PEM privado RSA correspondente à chave pública incorporada. O workflow falha de forma fechada quando o secret está ausente ou inválido.
+
+A chave privada de produção deve ser armazenada em local seguro, com acesso restrito e backup protegido. Não a coloque em arquivos versionados, artefatos públicos, logs ou variáveis não secretas. A rotação exige publicar a nova chave pública no aplicativo e manter a chave privada correspondente no secret antes de lançar a versão que exige a nova assinatura.
 
 ## GitHub Pages
 

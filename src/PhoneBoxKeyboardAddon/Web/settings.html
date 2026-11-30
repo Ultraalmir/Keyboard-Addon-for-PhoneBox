@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
+  <meta name="phonebox-request-token" content="__PHONEBOX_REQUEST_TOKEN__">
   <meta name="theme-color" content="#0b0d12">
   <meta name="description" content="Local settings panel for PhoneBox Keyboard Add-on.">
   <title>PhoneBox Keyboard Add-on</title>
@@ -127,6 +128,7 @@
         saveSuccess:'Settings saved and applied.', savePartial:'Settings saved. {count} shortcut(s) could not be registered. Check for conflicts with other apps.', captureActive:'Capture active · shortcuts are temporarily suspended.', pageListLoaded:'Loaded {count} PhoneBox page(s).', pageListFailedToast:'Could not load the PhoneBox page list.', connectionChecking:'Checking the PhoneBox agent…', connectionSuccess:'PhoneBox connection confirmed.', connectionFailed:'Could not connect to PhoneBox. Check whether the agent is running.', runningWithTray:'Add-on is running with a notification area icon.', runningNoTray:'Add-on is running without a notification area icon.', registeredCount:'{registered} of {enabled} enabled shortcuts registered ({total} configurable actions).', uninstallHintAvailable:'Uninstall removes the app and startup shortcut. Settings and logs are preserved unless you select the option above.', uninstallHintUnavailable:'To uninstall from the panel, run the add-on from its standard installed location.', lastNavigationSuccess:'Navigation request sent to PhoneBox.', lastNavigationFailure:'The last navigation action failed.', cannotReadStatus:'Could not retrieve add-on status.', exitConfirm:'Exit the add-on? Shortcuts will stop working until it is started again.', exitSuccess:'Exit request sent.', uninstallConfirmDelete:'Uninstall the add-on and ALSO DELETE all settings and logs? This action cannot be undone.', uninstallConfirmKeep:'Uninstall the add-on? Your settings and logs will be preserved for a possible reinstall.', uninstallConfirmPackage:'Uninstall the add-on and also delete the extracted official package folder? Every file in that folder will be removed.', uninstallConfirmAll:'Uninstall the add-on and delete the extracted package folder, settings, and logs? Every file in the extracted folder will be removed. This cannot be undone.', uninstallInProgress:'Uninstallation in progress. This page will close.', startupWarning:'Settings were saved, but the Windows startup entry could not be updated.', actionFailed:'The requested action could not be completed.', saveFailed:'Could not save the settings.', uninstallFailed:'The add-on could not be uninstalled.', initFailed:'Could not load the add-on settings.', restoreDefaultsConfirm:'Restore defaults: Ctrl + Numpad 1–7 enabled, slots 8–10 disabled, Ctrl + Numpad + for Next, and Ctrl + Numpad - for Previous?', defaultsRestored:'Defaults restored. Click Save to apply them.', languageSaved:'Language preference saved.', languageSaveFailed:'Could not save the language preference. The previous language was restored.', languageEnglish:'English', languagePortuguese:'Português', versionLabel:'Version {version}', pageLabelShort:'Page', spaceKey:'Space', escapeKey:'Esc', connectionFailedStatus:'Connection unavailable.'
       }
     };
+    const REQUEST_TOKEN = document.querySelector('meta[name="phonebox-request-token"]')?.content || '';
     const t = (key, values={}) => {
       let value = (I18N[uiLanguage] || I18N['pt-BR'])[key] ?? I18N['pt-BR'][key] ?? key;
       return value.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ''));
@@ -154,7 +156,7 @@
       $('langEn').classList.toggle('active',uiLanguage==='en'); $('langEn').setAttribute('aria-pressed',String(uiLanguage==='en'));
     }
     function toast(message,bad=false){const el=$('toast');el.textContent=message;el.style.borderColor=bad?'#8a4653':'#465777';el.classList.add('show');setTimeout(()=>el.classList.remove('show'),3600)}
-    async function api(path,options={}){const response=await fetch(path,{cache:'no-store',...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||data.message||`HTTP ${response.status}`);return data}
+    async function api(path,options={}){const response=await fetch(path,{cache:'no-store',...options,headers:{'Content-Type':'application/json',...(options.headers||{}),'X-PhoneBox-Token':REQUEST_TOKEN}});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||data.message||`HTTP ${response.status}`);return data}
     function defaultSettings(){return {schemaVersion:3,uiLanguage:'pt-BR',shortcutsEnabled:true,startWithWindows:false,showTrayIcon:false,phoneBoxUrl:'http://127.0.0.1:8765',bindings:Array.from({length:10},(_,i)=>({page:i+1,enabled:i<7,modifiers:['Ctrl'],key:i===9?'Num0':'Num'+(i+1)})),nextPage:{enabled:true,modifiers:['Ctrl'],key:'NumAdd'},previousPage:{enabled:true,modifiers:['Ctrl'],key:'NumSubtract'}}}
     function getTarget(id){if(id==='next')return settings.nextPage;if(id==='previous')return settings.previousPage;const match=/^page-(\d+)$/.exec(id||'');return match?settings.bindings.find(b=>b.page===Number(match[1])):null}
     function makeRow({id,label,subtitle,binding,badge}){
@@ -218,7 +220,7 @@
       renderBindings();void stopCapture();toast(t('shortcutCaptured',{label,combo:comboLabel(target)}));
     },true);
     $('cancelCapture').addEventListener('click',()=>void stopCapture());$('captureModal').addEventListener('click',e=>{if(e.target===$('captureModal'))void stopCapture()});
-    window.addEventListener('pagehide',()=>{if(captureTarget!==null){try{navigator.sendBeacon('/api/capture',new Blob([JSON.stringify({active:false})],{type:'application/json'}))}catch{}}});
+    window.addEventListener('pagehide',()=>{if(captureTarget!==null){try{void fetch('/api/capture',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','X-PhoneBox-Token':REQUEST_TOKEN},body:JSON.stringify({active:false})})}catch{}}});
     $('masterEnabled').addEventListener('change',()=>{masterSwitchDirty=true;$('masterLabel').textContent=$('masterEnabled').checked?t('shortcutsEnabled'):t('shortcutsDisabled')});
     $('resetDefaults').addEventListener('click',()=>{if(!confirm(t('restoreDefaultsConfirm')))return;const language=settings.uiLanguage||uiLanguage;settings=defaultSettings();settings.uiLanguage=language;masterSwitchDirty=false;renderBindings();toast(t('defaultsRestored'))});
     $('saveTop').addEventListener('click',async()=>{try{await save()}catch(e){toast(t('saveFailed'),true)}});
