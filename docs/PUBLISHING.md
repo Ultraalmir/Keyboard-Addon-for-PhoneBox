@@ -31,7 +31,7 @@ Abra o PowerShell na raiz do repositório e execute, nesta ordem:
 
 O script `publish-windows.ps1` restaura as dependências, compila o projeto principal em Release, executa os testes internos (`--self-test`) e publica dois executáveis Windows `win-x64` autocontidos: o aplicativo em `artifacts\publish\PhoneBoxKeyboardAddon.exe` e o launcher em `artifacts\publish-launcher\Abrir-Configuracoes.exe`. O launcher incorpora o mesmo ícone ICO do aplicativo.
 
-O script `package.ps1` reúne os arquivos publicados, o README, o launcher, a licença e os scripts de instalação/desinstalação em `artifacts\PhoneBoxKeyboardAddon-win-x64.zip`. Também gera `PhoneBoxPackage.manifest` dentro do ZIP, com o inventário e os hashes SHA-256 dos arquivos que serão usados para validar a remoção opcional da pasta extraída. Gera ainda `artifacts\SHA256SUMS.txt`, com o nome e o SHA-256 do ZIP, no mesmo formato que o atualizador espera. Os workflows CI e Release chamam esses mesmos scripts para evitar divergência de empacotamento.
+O script `package.ps1` reúne os arquivos publicados, o README, o launcher, a licença e os scripts de instalação/desinstalação em `artifacts\PhoneBoxKeyboardAddon-signed-win-x64.zip`. Também gera `PhoneBoxPackage.manifest` dentro do ZIP, com o inventário e os hashes SHA-256 dos arquivos que serão usados para validar a remoção opcional da pasta extraída. Gera ainda `artifacts\SHA256SUMS.txt`, com o nome e o SHA-256 do ZIP, no mesmo formato que o atualizador espera. Os workflows CI e Release chamam esses mesmos scripts para evitar divergência de empacotamento.
 
 ### Validação manual
 
@@ -91,6 +91,10 @@ git push origin vX.Y.Z
 ```
 
 O workflow **Release**, acionado por tags `v*`, primeiro exige que a tag corresponda à versão do aplicativo, do launcher e de `ProductInfo.Version`, e que o changelog contenha uma data válida para essa versão. Em seguida, analisa a sintaxe dos helpers, compila os dois executáveis Windows x64 autocontidos, valida o inventário e os hashes internos do ZIP, gera `SHA256SUMS.txt`, assina digitalmente o checksum com RSA-PSS/SHA-256 e publica o ZIP, o checksum e a assinatura na página **Releases** do GitHub. O launcher `Abrir-Configuracoes.exe` é incluído no ZIP oficial com ícone incorporado. O comando de publicação usa `--verify-tag` para confirmar que a tag existe.
+
+### Migração para a primeira release assinada
+
+A primeira versão do atualizador que exige assinatura digital usa o asset `PhoneBoxKeyboardAddon-signed-win-x64.zip`. O nome diferente impede que binários antigos, que verificam somente SHA-256, aceitem automaticamente o pacote novo sem validar a assinatura. Usuários que ainda executam versões anteriores ao suporte a assinatura devem baixar e instalar manualmente a primeira release assinada. Depois que essa versão estiver instalada, as atualizações seguintes serão verificadas pela assinatura RSA-PSS.
 
 ### Chave de assinatura do atualizador
 

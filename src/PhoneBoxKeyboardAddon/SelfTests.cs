@@ -96,11 +96,11 @@ internal static class SelfTests
             || PhoneBoxClient.RelativeNavigationPath(next: false) != "/api/goto/prev")
             failures.Add("Os atalhos relativos não apontam para os webhooks nativos do PhoneBox 0.9.31.");
         const string sampleHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-        if (UpdateManager.ReadExpectedHash(sampleHash + "  PhoneBoxKeyboardAddon-win-x64.zip") != sampleHash)
+        if (UpdateManager.ReadExpectedHash(sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip") != sampleHash)
             failures.Add("O verificador de atualização não reconheceu o checksum SHA-256 do pacote.");
 
         var checksumFixture = System.Text.Encoding.UTF8.GetBytes(
-            sampleHash + "  PhoneBoxKeyboardAddon-win-x64.zip\n");
+            sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip\n");
         var signatureFixture = Convert.FromBase64String(
             "UfIyx6mIL4mA2UtTeR7CEmG3/Bm01NyPuX7QHHFBVpNsm/6WpMZkUpBpm20qhksC7noL6Vls1LGnx/b2K50OGPu3helYy9IiURz+ztpslcUizv19+q/TVrZDccf0C7leA0KbGF+502q9oqwmPRMtQeRDB8PYmKfH5mEUTWakDqLL7KrR8bq3X0xCBWGd6ROLLaCeKKo40yqqh6+xoAOFCbckGgOuwCm8nKE2XQJEDRa7Rz0O8YeHVte0KuHW2gceQs7Uv+ejEnnjuplSVDfjSzKj/hm5v1SY5zh/x1lMnOP5dDVs0y4wJI0kaEXBJdho2Rrkupm+7ZbkmiKcUXipM9+alVPs0re3mXY5bq6r3QoUBDodN7xPoSZCBWtfgk0gaR/aokNbQ5vQDh0SOeR6lplhkw63cDM4uEA0QlZCDzXNJYTALs7Q5F28ar6/Y17Dt0Ig0SeHbxpqUiQVUynpSVvNSDIZqRc858UhTWHqNGpDNqOEXzPbZTQFpzu44LQF");
         if (!UpdateManager.VerifyChecksumSignature(checksumFixture, signatureFixture))
@@ -111,8 +111,8 @@ internal static class SelfTests
         try
         {
             _ = UpdateManager.ReadExpectedHash(
-                sampleHash + "  PhoneBoxKeyboardAddon-win-x64.zip\n" +
-                sampleHash + "  PhoneBoxKeyboardAddon-win-x64.zip");
+                sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip\n" +
+                sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip");
             failures.Add("O parser aceitou entradas duplicadas para o checksum oficial.");
         }
         catch (InvalidDataException) { }

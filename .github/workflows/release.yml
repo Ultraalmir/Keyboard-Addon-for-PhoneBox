@@ -66,4 +66,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create "${{ github.ref_name }}" artifacts/PhoneBoxKeyboardAddon-win-x64.zip artifacts/SHA256SUMS.txt artifacts/SHA256SUMS.txt.sig --verify-tag --title "PhoneBox Keyboard Add-on ${{ github.ref_name }}" --generate-notes
+          gh release create "${{ github.ref_name }}" artifacts/PhoneBoxKeyboardAddon-signed-win-x64.zip artifacts/SHA256SUMS.txt artifacts/SHA256SUMS.txt.sig --verify-tag --title "PhoneBox Keyboard Add-on ${{ github.ref_name }}" --generate-notes

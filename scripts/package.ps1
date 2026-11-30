@@ -10,9 +10,9 @@ $appPublishDir = Join-Path $root 'artifacts\publish'
 $launcherPublishDir = Join-Path $root 'artifacts\publish-launcher'
 $packageDir = Join-Path $root 'artifacts\package'
 $artifactDir = Join-Path $root 'artifacts'
-$zip = Join-Path $artifactDir 'PhoneBoxKeyboardAddon-win-x64.zip'
+$zip = Join-Path $artifactDir 'PhoneBoxKeyboardAddon-signed-win-x64.zip'
 $checksumFile = Join-Path $artifactDir 'SHA256SUMS.txt'
-$legacyChecksumFile = Join-Path $artifactDir 'PhoneBoxKeyboardAddon-win-x64.zip.sha256'
+$legacyChecksumFile = Join-Path $artifactDir 'PhoneBoxKeyboardAddon-signed-win-x64.zip.sha256'
 $packageManifestName = 'PhoneBoxPackage.manifest'
 $packageManifestFormat = 'PhoneBoxKeyboardAddonPackageManifest:v1'
 
@@ -246,7 +246,7 @@ finally {
 }
 
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-Set-Content -LiteralPath $checksumFile -Value "$hash  PhoneBoxKeyboardAddon-win-x64.zip" -Encoding ascii
+Set-Content -LiteralPath $checksumFile -Value "$hash  PhoneBoxKeyboardAddon-signed-win-x64.zip" -Encoding ascii
 
 Write-Host "Pacote: $zip" -ForegroundColor Green
 Write-Host "Manifesto SHA-256: $checksumFile" -ForegroundColor Green

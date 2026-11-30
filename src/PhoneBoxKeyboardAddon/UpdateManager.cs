@@ -11,7 +11,7 @@ namespace PhoneBoxKeyboardAddon;
 internal sealed class UpdateManager
 {
     private const string Repository = "Ultraalmir/Keyboard-Addon-for-PhoneBox";
-    private const string PackageName = "PhoneBoxKeyboardAddon-win-x64.zip";
+    private const string PackageName = "PhoneBoxKeyboardAddon-signed-win-x64.zip";
     private const string ChecksumsName = "SHA256SUMS.txt";
     private const string SignatureName = "SHA256SUMS.txt.sig";
     private const long MaxPackageBytes = 150L * 1024 * 1024;

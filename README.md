@@ -58,7 +58,7 @@ O painel consulta as releases estáveis do GitHub. Quando encontra uma versão n
 
 ## Instalar uma versão publicada
 
-1. Baixe `PhoneBoxKeyboardAddon-win-x64.zip` na página **Releases** do GitHub.
+1. Baixe `PhoneBoxKeyboardAddon-signed-win-x64.zip` na página **Releases** do GitHub.
 2. Extraia o pacote.
 3. Abra PowerShell na pasta extraída e execute:
 
