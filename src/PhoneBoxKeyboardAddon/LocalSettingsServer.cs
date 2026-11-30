@@ -256,25 +256,29 @@ internal sealed class LocalSettingsServer : IDisposable
                 return;
             }
 
-            try
-            {
-                var result = await _updates.PrepareAndLaunchAsync();
-                if (!result.Success) Volatile.Write(ref _maintenanceScheduled, 0);
-                await WriteJsonAsync(stream, result.Success ? 202 : 409,
-                    new { success = result.Success, message = result.Message }, cancellationToken);
-                if (result.Success)
-                {
-                    _ = Task.Run(async () =>
-                    {
-                        await Task.Delay(400);
-                        _window.RequestShutdown();
-                    });
-                }
-            }
-            catch
+            var result = await _updates.PrepareAndLaunchAsync();
+            if (!result.Success)
             {
                 Volatile.Write(ref _maintenanceScheduled, 0);
-                throw;
+                await WriteJsonAsync(stream, 409,
+                    new { success = false, message = result.Message }, cancellationToken);
+                return;
+            }
+
+            // Once the updater helper has started, keep the maintenance lock and
+            // shut down even if the browser closes before receiving the response.
+            try
+            {
+                await WriteJsonAsync(stream, 202,
+                    new { success = true, message = result.Message }, cancellationToken);
+            }
+            finally
+            {
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(400);
+                    _window.RequestShutdown();
+                });
             }
             return;
         }
@@ -466,15 +470,28 @@ internal sealed class LocalSettingsServer : IDisposable
                 return;
             }
 
+            string cleanupScript;
+            UninstallRequest data;
             try
             {
-                var data = DeserializeBody<UninstallRequest>(request.Body);
+                data = DeserializeBody<UninstallRequest>(request.Body);
                 if (!UninstallScheduler.CanUninstall(Program.ExecutablePath))
                     throw new HttpInputException(409, "O complemento não está sendo executado a partir da pasta padrão instalada. Execute o instalador da release e abra as configurações pelo arquivo Abrir-Configuracoes.exe.");
 
                 // The cleanup helper waits for this process to exit, then removes the
                 // installed executable, shortcuts and optionally user data.
-                var cleanupScript = UninstallScheduler.Schedule(data.RemoveUserData, data.RemovePackageFiles);
+                cleanupScript = UninstallScheduler.Schedule(data.RemoveUserData, data.RemovePackageFiles);
+            }
+            catch
+            {
+                Volatile.Write(ref _maintenanceScheduled, 0);
+                throw;
+            }
+
+            // A helper has already been launched. Finish the shutdown even when the
+            // browser disconnects before it receives this confirmation.
+            try
+            {
                 await WriteJsonAsync(stream, 202, new
                 {
                     success = true,
@@ -487,16 +504,14 @@ internal sealed class LocalSettingsServer : IDisposable
                                 : "Desinstalação agendada. As configurações e os logs serão preservados.",
                     cleanup = Path.GetFileName(cleanupScript)
                 }, cancellationToken);
+            }
+            finally
+            {
                 _ = Task.Run(async () =>
                 {
                     await Task.Delay(350);
                     _window.RequestShutdown();
                 });
-            }
-            catch
-            {
-                Volatile.Write(ref _maintenanceScheduled, 0);
-                throw;
             }
             return;
         }
