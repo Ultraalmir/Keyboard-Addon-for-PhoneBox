@@ -20,6 +20,7 @@ $resultDir = Join-Path $env:APPDATA 'PhoneBoxKeyboardAddon'
 $resultFile = Join-Path $resultDir 'update-result.txt'
 $appReplaced = $false
 $launcherReplaced = $false
+$newProcess = $null
 $launcherWasPresent = $false
 
 function Write-UpdateLog([string]$Message) {

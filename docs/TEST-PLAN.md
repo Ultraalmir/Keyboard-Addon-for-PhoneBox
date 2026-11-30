@@ -24,6 +24,21 @@ The built-in self-test verifies:
 - Loopback URL validation and settings JSON round-trip.
 - Dispatch to the HWND-owning thread and rejection of off-thread hotkey manager mutation.
 
+## Update security regression checklist
+
+- Confirm the Release workflow refuses to publish when `PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY` is missing or invalid.
+- Confirm the release contains the ZIP, `SHA256SUMS.txt`, and `SHA256SUMS.txt.sig` assets expected by the updater.
+- Confirm an altered checksum, altered signature, missing signature, duplicate package checksum, non-semver tag, malformed ZIP, duplicate ZIP entry, nested ZIP path, extra unlisted file, missing manifest file, and incorrect internal SHA-256 are rejected before PowerShell is launched.
+- Confirm downloads stop when package/checksum/signature exceed their respective limits, including when the server omits `Content-Length`.
+- Confirm asset redirects to non-HTTPS or untrusted hosts are rejected while official GitHub release asset hosts continue to work.
+- Confirm the helper validates the exact installation directory, rejects reparse points, checks both staged executable ProductVersion values, and repeats ZIP manifest/hash validation.
+- Confirm the updater only deletes backup files after the new process returns HTTP 200 from `/health` with the expected version.
+- Simulate startup failure and verify the new process is terminated, both previous executables are restored, and the old application restarts.
+- Confirm API requests without or with an incorrect session token receive HTTP 403, while requests from the current settings page continue working.
+- Confirm more than 16 simultaneous local connections are rejected with HTTP 503 and slow header/body uploads exceed the configured request-read timeout.
+- Confirm POST requests with non-JSON Content-Type, duplicate headers, Transfer-Encoding, or cross-site Fetch Metadata are rejected.
+- Confirm `/health` exposes only process-running and version state and is sufficient for the updater startup handshake.
+
 ## Manual Windows acceptance checklist
 
 1. Install with `powershell -ExecutionPolicy Bypass -File .\\scripts\\install.ps1`.

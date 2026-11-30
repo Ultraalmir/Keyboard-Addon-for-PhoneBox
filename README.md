@@ -108,10 +108,12 @@ As configurações são armazenadas fora da pasta de instalação e migradas aut
 ## Privacidade e segurança
 
 - O servidor da interface escuta somente em `127.0.0.1`, normalmente na porta `47831` (com fallback até `47851`); não é exposto à rede local.
-- O servidor valida os cabeçalhos `Host` e `Origin`, limita o tamanho das requisições e usa uma política CSP.
+- O painel recebe um token aleatório por execução; as rotas da API exigem esse token, validam `Host`, `Origin` e Fetch Metadata, limitam conexões simultâneas e tempo de leitura e usam uma política CSP. Isso reduz requisições forjadas por páginas de outras origens, mas não protege contra um processo local malicioso que consiga acessar a memória do usuário.
+- O endpoint local `/health` retorna somente o estado de execução e a versão para permitir que o atualizador confirme a inicialização da nova instância.
 - O destino do PhoneBox é restrito a HTTP em endereço loopback. O cliente não usa proxy, não segue redirecionamentos e chama apenas os endpoints locais `/api/config`, `/api/push`, `/api/goto/{page}`, `/api/goto/next` e `/api/goto/prev`. O verificador de versões consulta somente a API pública de Releases do repositório GitHub do projeto.
 - O complemento não usa conta, telemetria ou serviço de controle remoto. A única comunicação externa é a consulta/transferência opcional de releases do GitHub para verificar e atualizar o próprio complemento. Não solicita elevação de privilégios.
-- O servidor local não usa token de autenticação: as verificações de `Host` e `Origin` protegem o painel contra acesso web remoto/rebinding, mas não são uma barreira contra outros processos já executados na mesma conta do Windows. Não execute software local não confiável junto ao complemento.
+- O token de sessão é gerado novamente a cada execução e não é persistido em disco. As verificações de origem são proteções do navegador, não uma barreira contra malware ou outros processos locais executados com a mesma conta do Windows. Não execute software local não confiável junto ao complemento.
+- O atualizador exige assinatura RSA-PSS do arquivo de checksum, valida o inventário e os hashes de todos os arquivos do ZIP, limita downloads e rejeita redirecionamentos para destinos não confiáveis. A chave privada fica somente no secret `PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY` do GitHub Actions.
 - Durante a captura de um atalho, os registros globais são suspensos temporariamente para que o navegador receba o teclado. Uma lease de 60 segundos restaura os atalhos se a página fechar inesperadamente.
 - As releases não são assinadas com Authenticode nesta versão; o SmartScreen pode exibir um aviso para executáveis baixados. Verifique o código-fonte, a release e o SHA-256 antes de executar.
 

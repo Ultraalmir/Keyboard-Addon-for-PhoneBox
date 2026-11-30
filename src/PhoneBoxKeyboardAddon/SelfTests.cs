@@ -98,6 +98,24 @@ internal static class SelfTests
         const string sampleHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
         if (UpdateManager.ReadExpectedHash(sampleHash + "  PhoneBoxKeyboardAddon-win-x64.zip") != sampleHash)
             failures.Add("O verificador de atualização não reconheceu o checksum SHA-256 do pacote.");
+
+        var checksumFixture = System.Text.Encoding.UTF8.GetBytes(
+            sampleHash + "  PhoneBoxKeyboardAddon-win-x64.zip\n");
+        var signatureFixture = Convert.FromBase64String(
+            "UfIyx6mIL4mA2UtTeR7CEmG3/Bm01NyPuX7QHHFBVpNsm/6WpMZkUpBpm20qhksC7noL6Vls1LGnx/b2K50OGPu3helYy9IiURz+ztpslcUizv19+q/TVrZDccf0C7leA0KbGF+502q9oqwmPRMtQeRDB8PYmKfH5mEUTWakDqLL7KrR8bq3X0xCBWGd6ROLLaCeKKo40yqqh6+xoAOFCbckGgOuwCm8nKE2XQJEDRa7Rz0O8YeHVte0KuHW2gceQs7Uv+ejEnnjuplSVDfjSzKj/hm5v1SY5zh/x1lMnOP5dDVs0y4wJI0kaEXBJdho2Rrkupm+7ZbkmiKcUXipM9+alVPs0re3mXY5bq6r3QoUBDodN7xPoSZCBWtfgk0gaR/aokNbQ5vQDh0SOeR6lplhkw63cDM4uEA0QlZCDzXNJYTALs7Q5F28ar6/Y17Dt0Ig0SeHbxpqUiQVUynpSVvNSDIZqRc858UhTWHqNGpDNqOEXzPbZTQFpzu44LQF");
+        if (!UpdateManager.VerifyChecksumSignature(checksumFixture, signatureFixture))
+            failures.Add("A assinatura RSA-PSS válida do arquivo de checksum foi recusada.");
+        checksumFixture[0] ^= 0x01;
+        if (UpdateManager.VerifyChecksumSignature(checksumFixture, signatureFixture))
+            failures.Add("O verificador aceitou um checksum alterado após a assinatura.");
+        try
+        {
+            _ = UpdateManager.ReadExpectedHash(
+                sampleHash + "  PhoneBoxKeyboardAddon-win-x64.zip\n" +
+                sampleHash + "  PhoneBoxKeyboardAddon-win-x64.zip");
+            failures.Add("O parser aceitou entradas duplicadas para o checksum oficial.");
+        }
+        catch (InvalidDataException) { }
         if (SettingsValidator.Validate(defaults).Count != 0)
             failures.Add("A configuração padrão não passou na validação.");
 
