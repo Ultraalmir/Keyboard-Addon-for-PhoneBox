@@ -102,7 +102,7 @@ internal static class SelfTests
         var checksumFixture = System.Text.Encoding.UTF8.GetBytes(
             sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip\n");
         var signatureFixture = Convert.FromBase64String(
-            "UfIyx6mIL4mA2UtTeR7CEmG3/Bm01NyPuX7QHHFBVpNsm/6WpMZkUpBpm20qhksC7noL6Vls1LGnx/b2K50OGPu3helYy9IiURz+ztpslcUizv19+q/TVrZDccf0C7leA0KbGF+502q9oqwmPRMtQeRDB8PYmKfH5mEUTWakDqLL7KrR8bq3X0xCBWGd6ROLLaCeKKo40yqqh6+xoAOFCbckGgOuwCm8nKE2XQJEDRa7Rz0O8YeHVte0KuHW2gceQs7Uv+ejEnnjuplSVDfjSzKj/hm5v1SY5zh/x1lMnOP5dDVs0y4wJI0kaEXBJdho2Rrkupm+7ZbkmiKcUXipM9+alVPs0re3mXY5bq6r3QoUBDodN7xPoSZCBWtfgk0gaR/aokNbQ5vQDh0SOeR6lplhkw63cDM4uEA0QlZCDzXNJYTALs7Q5F28ar6/Y17Dt0Ig0SeHbxpqUiQVUynpSVvNSDIZqRc858UhTWHqNGpDNqOEXzPbZTQFpzu44LQF");
+            "Z1CLZPFJ/N8+HCTBN51FWteRXbSVxbddRSC6CG7IsoOz+nF5YUvKq4/xUqypBYz6VDk19sBcelhPeX3+uuIFCy6mJzRR+J2Gc6KkVPCjhxQHHL1KW3jWG+NXGUUjAyqCoB1g2H3BxmH6br2DYI2fzSx39Ldo85HrSI1e8X/F0h+pN2krn1xSgOClD2o3jM2WZzr8xhfCGJ1BFqYfpe1XKvHNXqF6NpkhsSkxojZOUhFblpxKq/OD/Dmskt8kGk0zj7zkDdCgZbCuxXQFh2CulazQw/7NPHhYU7qoECieOTLjbViJy+99HGxpCDng5oo+bylM6gm9I8HR7sizpT2spIF6I79A/oFe6eYsd1al3bMrUsvtOvkuad30xgF2XZN4onTu19vi/s0j0sTWheA3ngV2YC07qfGhZEwOjp4bM/EWE8zPDaYUI43BYT48pATPp7/mx1I07xD2jEfC6wkGSN7uMdPg3GpG/6AVrpVWUrRoaxdfJunDBBPrF41d+Xnh");
         if (!UpdateManager.VerifyChecksumSignature(checksumFixture, signatureFixture))
             failures.Add("A assinatura RSA-PSS válida do arquivo de checksum foi recusada.");
         checksumFixture[0] ^= 0x01;
