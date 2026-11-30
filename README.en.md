@@ -16,7 +16,7 @@ Independent Windows companion for navigating PhoneBox pages with global keyboard
 - Bilingual settings panel with a Portuguese (Brazil) / English selector; the selected language is saved and retained across restarts and updates.
 - Silent background operation: no console or main window; the notification-area icon is optional and controlled from the HTML panel.
 - Optional per-user Windows startup shortcut.
-- GitHub Releases update checker and assisted incremental updater with SHA-256 verification, executable backup, and rollback; settings, shortcuts, and logs are preserved.
+- GitHub Releases update checker and assisted incremental updater with RSA-PSS signature verification, package SHA-256 validation, executable backup, and rollback; settings, shortcuts, and logs are preserved.
 - Self-contained Windows x64 executable; end users do not need to install the .NET runtime.
 
 ## Default shortcuts
@@ -46,7 +46,7 @@ This keeps navigation synchronized after touch, swipe, PhoneBox rules, or anothe
 
 The built-in updater was introduced in version 1.5.0. Earlier installations, such as 1.4.0, must be upgraded manually once using the 1.5.0 release installer; subsequent versions can use the in-app updater. Automatic updates work only for installations created by the project installer.
 
-The settings panel checks stable GitHub Releases. When a newer version is available, it can download the official package, verify its SHA-256 checksum, and replace both the installed main executable and settings launcher, with backup and rollback if the update fails. The add-on closes and restarts automatically; `settings.json` and logs remain untouched. Automatic updates require an installation created by the project installer.
+The settings panel checks stable GitHub Releases. Version 1.5.4 provides a one-time migration bridge: it publishes the legacy package filename so installations on 1.5.3 or earlier can update automatically using their existing SHA-256 verifier. Once 1.5.4 is installed, that updater requires an RSA-PSS signature over the checksum manifest and validates the package SHA-256 before installation. It replaces both the installed main executable and settings launcher, with backup and rollback if the update fails. The add-on closes and restarts automatically; `settings.json` and logs remain untouched. Automatic updates require an installation created by the project installer.
 
 ## Requirements
 
@@ -112,7 +112,7 @@ Settings remain outside the installation directory and are migrated between vers
 - PhoneBox URL validation requires local HTTP loopback. The client disables proxies and redirects and calls only fixed endpoints: `/api/config`, `/api/push`, and `/api/goto/{page}`.
 - No account, telemetry, or remote-control service is used. The only external connection is the optional GitHub Releases check/download for the add-on itself. The add-on does not request elevation.
 - The session token is generated on every launch and is not persisted to disk. Browser-origin checks do not protect against malware or other local processes running as the same Windows user. Do not run untrusted local software alongside the add-on.
-- The updater requires an RSA-PSS signature for the checksum file, validates the inventory and every file hash inside the ZIP, caps downloads, and rejects redirects to untrusted destinations. The private signing key is stored only in the GitHub Actions `PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY` secret.
+- The updater from version 1.5.4 onward requires an RSA-PSS signature for the checksum manifest, validates the inventory and every file hash inside the ZIP, caps downloads, and rejects redirects to untrusted destinations. SHA-256-only compatibility exists only to bridge older installations to 1.5.4. The private signing key is stored only in the GitHub Actions `PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY` secret.
 - During shortcut capture, global registrations are temporarily suspended so the browser can receive key events. A 60-second lease restores them if the page closes unexpectedly.
 - Releases are not Authenticode-signed in this version; SmartScreen may warn about downloaded executables. Verify the source, release and SHA-256 before running.
 
