@@ -107,7 +107,7 @@ internal static class SelfTests
 
         var checksumFixture = System.Text.Encoding.UTF8.GetBytes(transitionManifest);
         var signatureFixture = Convert.FromBase64String(
-            "cs1N0+m8gyuAslxqOGSIWlPoFN2O2XN7MRrl2y2A6I2PrdDMUZjpRVc0gMCANUZyvmA4LqpsMTVSU33jSJ+CSedkWwxZbTX/cLhm4KCIlKgSo9cx/GBdjjdYusPAuBH/D/lr/pOUOncxNOlIOt/6FpKbKDz4SLCjTERad0U5v68FsEunOGrwFwvpOr+vtSoXldKXx9uaAE45mktGgTB014XqSNXHasYdJUWRfdW5QezklAoU1wIJphAcuLdl10dtlhlToqM2Vym2K3K0MqL6ua4zj3j95X+oEh45/KI2xsVZjCENmihrtFWxsm/Yv3N+uZXWzOY/Y+w+IIA4nUZL5/lWnbx40AzYYRhZnG+wSAE2S/Vh+MrBuFG0XNGwIQUbN8dzjn/vGiWM138cp1iA2d/3UqAbhLyQT2LKZkyyxEO4nffdvP0lpRt7meGtn7carLpQvpeY2dkrzqzgeNRx41pzeiWq+8esZNAk77CZbn8fvzo3V+EQm4Amiuk8/o08");
+            "EqhG+tJK9mOa+t4zSVOlh4AY2VEviMaWP0s4ItXKenfLEjHKciE5ar6dv/dPIH/CoPI8FhPqpqRUjSyJxUHtrmXcTjgMbOLrdRgb+3Sf99vlWo6Ogzjrzy3jtvHqNH11/h6vvbg/5tjcVjTexVVwsFtW5wnB0oQ2BdDtM1AnDy2niFfZPSEEViQOmIpSCF61DKBW6lnb5g1mdVxinLg99kPVDpGrAogT93aMGR4nGuJRdgdudnSxefTfgletrp6jYUw2FXxON1CycqRUgpgbHITTj7ubjwCRFvw8SqzQMsI4f8TVQEnE9/9s2Sfcd4h6dEJGr2ThGhmXsPPO0SKwpkRMnfIAGmC9bxJMtzMjOiqIhOVSehazb0RpLo1LVetxuydq6tc6ZwYTpvfrbBwlqq4fpeRJQTvvb3QNAK3posACKaFK4UdU91wmi3jYzNzSbWabObvATwFWx/WkOT/LssfluSnyMQrlpYYGS9kX0IDAuw62PBIlekFlfsIE0QTr");
         if (!UpdateManager.VerifyChecksumSignature(checksumFixture, signatureFixture))
             failures.Add("A assinatura RSA-PSS válida do manifesto de transição com dois pacotes foi recusada.");
         checksumFixture[0] ^= 0x01;
