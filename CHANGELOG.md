@@ -4,7 +4,7 @@
 
 ### Segurança
 - Endurecido o servidor HTTP local com token de sessão por execução, validação de origem, limites de conexões e tempo de leitura, além de parsing mais estrito das requisições.
-- Atualizações automáticas passam a exigir assinatura RSA-PSS/SHA-256 do manifesto de checksums, com chave pública incorporada ao aplicativo. O download também valida limites, redirecionamentos, inventário do ZIP e hashes internos.
+- Atualizações automáticas passam a exigir assinatura RSA-PSS/SHA-256 do manifesto de checksums, com chave pública incorporada ao aplicativo. O workflow deriva a chave pública do segredo privado e exige correspondência com a chave incorporada antes de assinar. O download também valida limites, redirecionamentos, inventário do ZIP e hashes internos.
 
 ### Atualização
 - Adicionada ponte de migração de uma única versão: o pacote 1.5.4 é publicado com o nome legado e o novo nome assinado, com conteúdo idêntico, permitindo que instalações 1.5.3 usem seu verificador SHA-256 atual para chegar automaticamente à primeira versão com assinatura digital.
