@@ -26,7 +26,7 @@ The built-in self-test verifies:
 
 ## Update security regression checklist
 
-- Confirm the Release workflow refuses to publish when `PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY` is missing or invalid.
+- Confirm the release signer refuses a missing/malformed private key and a valid RSA private key that does not match the public key embedded in `UpdateManager.cs`; confirm a matching key produces an RSA-PSS signature that the embedded public key verifies.
 - Confirm the v1.5.4 transition release contains both ZIP names with byte-identical content, a two-entry `SHA256SUMS.txt`, and a valid signature over the complete manifest.
 - Confirm a 1.5.3 installation selects the legacy ZIP checksum and can complete the 1.5.4 update automatically; confirm a 1.5.4 installation selects only the signed ZIP checksum and rejects a missing, invalid, or altered signature.
 - Confirm releases from v1.5.5 onward contain only `PhoneBoxKeyboardAddon-signed-win-x64.zip`, `SHA256SUMS.txt`, and `SHA256SUMS.txt.sig`, with no legacy ZIP alias.
