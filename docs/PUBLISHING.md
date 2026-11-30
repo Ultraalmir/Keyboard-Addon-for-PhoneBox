@@ -7,6 +7,7 @@ Este documento é destinado a mantenedores e colaboradores. Usuários finais dev
 - URL: https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox
 - Branch principal: `main`
 - Última versão publicada: `1.5.3` (27/11/2026)
+- Próxima versão em preparação: `1.5.4` (migração automática para assinatura digital RSA-PSS)
 
 ## Requisitos para compilar
 
