@@ -46,7 +46,7 @@ jobs:
         env:
           PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY }}
         shell: pwsh
-        run: .\\scripts\\sign-release-manifest.ps1
+        run: .\scripts\sign-release-manifest.ps1
 
       - name: Create GitHub release
         env:
