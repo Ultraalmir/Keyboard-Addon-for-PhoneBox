@@ -37,6 +37,10 @@ jobs:
         shell: pwsh
         run: .\scripts\package.ps1
 
+      - name: Smoke test legacy transition package generation
+        shell: pwsh
+        run: .\scripts\package.ps1 -IncludeLegacyTransitionPackage
+
       - name: Upload package
         uses: actions/upload-artifact@v7.0.2
         with:
