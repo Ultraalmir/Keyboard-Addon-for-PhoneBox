@@ -98,6 +98,12 @@ internal static class SelfTests
         const string sampleHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
         if (UpdateManager.ReadExpectedHash(sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip") != sampleHash)
             failures.Add("O verificador de atualização não reconheceu o checksum SHA-256 do pacote.");
+        const string legacyHash = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+        var transitionManifest =
+            sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip\n" +
+            legacyHash + "  PhoneBoxKeyboardAddon-win-x64.zip\n";
+        if (UpdateManager.ReadExpectedHash(transitionManifest) != sampleHash)
+            failures.Add("O atualizador com assinatura escolheu o hash do pacote legado em vez do pacote assinado.");
 
         var checksumFixture = System.Text.Encoding.UTF8.GetBytes(
             sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip\n");
