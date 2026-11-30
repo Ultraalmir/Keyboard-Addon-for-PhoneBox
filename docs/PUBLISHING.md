@@ -108,7 +108,7 @@ A transição 1.5.4 ainda herda o limite de segurança do atualizador antigo: SH
 
 ### Chave de assinatura do atualizador
 
-O atualizador verifica a assinatura RSA-PSS de `SHA256SUMS.txt` usando a chave pública fixada em `UpdateManager.cs`. A chave privada correspondente nunca deve ser adicionada ao repositório. Antes da primeira Release com este mecanismo, configure em **Settings → Secrets and variables → Actions** o secret de repositório `PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY`, contendo o PEM privado RSA correspondente à chave pública incorporada. O workflow falha de forma fechada quando o secret está ausente ou inválido.
+O atualizador verifica a assinatura RSA-PSS de `SHA256SUMS.txt` usando a chave pública fixada em `UpdateManager.cs`. A chave privada correspondente nunca deve ser adicionada ao repositório. Configure em **Settings → Secrets and variables → Actions** o secret de repositório `PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY`, contendo o PEM privado RSA correspondente à chave pública incorporada. Antes de assinar, `scripts/sign-release-manifest.ps1` deriva a chave pública do segredo, compara-a com a chave pública de `UpdateManager.cs`, assina o manifesto e verifica a assinatura gerada. Se o segredo estiver ausente, inválido ou pertencer a outra chave, a publicação é interrompida antes de criar a Release.
 
 A chave privada de produção deve ser armazenada em local seguro, com acesso restrito e backup protegido. Não a coloque em arquivos versionados, artefatos públicos, logs ou variáveis não secretas. A rotação exige publicar a nova chave pública no aplicativo e manter a chave privada correspondente no secret antes de lançar a versão que exige a nova assinatura.
 
