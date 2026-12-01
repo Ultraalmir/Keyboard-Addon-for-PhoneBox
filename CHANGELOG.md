@@ -1,6 +1,6 @@
 ## [Unreleased]
 
-## [1.5.4] - Em preparação
+## [1.5.4] - 2026-11-30
 
 ### Segurança
 - Endurecido o servidor HTTP local com token de sessão por execução, validação de origem, limites de conexões e tempo de leitura, além de parsing mais estrito das requisições.
