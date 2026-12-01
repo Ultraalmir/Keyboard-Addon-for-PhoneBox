@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -11,12 +12,17 @@ internal sealed class LocalSettingsServer : IDisposable
 {
     private const int MaxHeaderBytes = 16 * 1024;
     private const int MaxBodyBytes = 64 * 1024;
+    private const int MaxConcurrentClients = 16;
+    private static readonly TimeSpan RequestReadTimeout = TimeSpan.FromSeconds(10);
     private readonly ConfigStore _store;
     private readonly HotkeyManager _hotkeys;
     private readonly PhoneBoxClient _phoneBox;
     private readonly HotkeyWindow _window;
     private readonly TrayIconController _trayIcon;
     private readonly UpdateManager _updates = new();
+    private readonly SemaphoreSlim _clientSlots = new(MaxConcurrentClients, MaxConcurrentClients);
+    private readonly string _requestToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    private int _maintenanceScheduled;
     private TcpListener? _listener;
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _captureGate = new(1, 1);
@@ -72,7 +78,22 @@ internal sealed class LocalSettingsServer : IDisposable
             try
             {
                 var client = await _listener!.AcceptTcpClientAsync(_stop.Token);
-                _ = Task.Run(() => HandleClientAsync(client, _stop.Token));
+                if (!_clientSlots.Wait(0))
+                {
+                    using (client)
+                    {
+                        try
+                        {
+                            await WriteJsonAsync(client.GetStream(), 503,
+                                new { error = "O servidor local atingiu o limite de conexões simultâneas." },
+                                CancellationToken.None);
+                        }
+                        catch (IOException) { }
+                    }
+                    continue;
+                }
+
+                _ = HandleClientWithSlotAsync(client, _stop.Token);
             }
             catch (OperationCanceledException) { break; }
             catch (ObjectDisposedException) { break; }
@@ -83,6 +104,12 @@ internal sealed class LocalSettingsServer : IDisposable
         }
     }
 
+    private async Task HandleClientWithSlotAsync(TcpClient client, CancellationToken cancellationToken)
+    {
+        try { await HandleClientAsync(client, cancellationToken); }
+        finally { _clientSlots.Release(); }
+    }
+
     private async Task HandleClientAsync(TcpClient client, CancellationToken cancellationToken)
     {
         using (client)
@@ -91,7 +118,19 @@ internal sealed class LocalSettingsServer : IDisposable
             {
                 client.NoDelay = true;
                 var stream = client.GetStream();
-                var request = await ReadRequestAsync(stream, cancellationToken);
+                using var requestTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                requestTimeout.CancelAfter(RequestReadTimeout);
+
+                HttpRequestData? request;
+                try
+                {
+                    request = await ReadRequestAsync(stream, requestTimeout.Token);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    await WriteJsonAsync(stream, 408, new { error = "Tempo limite para receber a solicitação HTTP excedido." }, cancellationToken);
+                    return;
+                }
                 if (request is null) return;
 
                 var expectedHost = $"127.0.0.1:{_port}";
@@ -106,6 +145,33 @@ internal sealed class LocalSettingsServer : IDisposable
                     && !origin.Equals($"http://127.0.0.1:{_port}", StringComparison.OrdinalIgnoreCase))
                 {
                     await WriteJsonAsync(stream, 403, new { error = "Origem não permitida." }, cancellationToken);
+                    return;
+                }
+
+                if (!IsAllowedFetchSite(
+                    request.Method,
+                    request.Path,
+                    request.Headers.GetValueOrDefault("Sec-Fetch-Site"),
+                    request.Headers.GetValueOrDefault("Sec-Fetch-Mode"),
+                    request.Headers.GetValueOrDefault("Sec-Fetch-Dest")))
+                {
+                    await WriteJsonAsync(stream, 403, new { error = "Contexto de navegação não permitido." }, cancellationToken);
+                    return;
+                }
+
+                if (request.Path.StartsWith("/api/", StringComparison.Ordinal)
+                    && !HasValidRequestToken(request))
+                {
+                    await WriteJsonAsync(stream, 403, new { error = "Token de sessão inválido ou ausente. Recarregue o painel local." }, cancellationToken);
+                    return;
+                }
+
+                if (request.Method == "POST"
+                    && request.Path.StartsWith("/api/", StringComparison.Ordinal)
+                    && (!request.Headers.TryGetValue("Content-Type", out var contentType)
+                        || !contentType.Split(';', 2)[0].Trim().Equals("application/json", StringComparison.OrdinalIgnoreCase)))
+                {
+                    await WriteJsonAsync(stream, 415, new { error = "As rotas POST da API exigem Content-Type application/json." }, cancellationToken);
                     return;
                 }
 
@@ -127,9 +193,49 @@ internal sealed class LocalSettingsServer : IDisposable
         }
     }
 
+    internal static bool IsAllowedFetchSite(
+        string method,
+        string path,
+        string? fetchSite,
+        string? fetchMode,
+        string? fetchDest)
+    {
+        // Same-origin requests are the normal settings-page/API path. Browsers may
+        // label an address-bar, bookmark, or ShellExecute-opened document navigation
+        // as "none"; allow that only for the top-level GET of the settings document.
+        if (string.IsNullOrWhiteSpace(fetchSite)
+            || fetchSite.Equals("same-origin", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return fetchSite.Equals("none", StringComparison.OrdinalIgnoreCase)
+            && method.Equals("GET", StringComparison.OrdinalIgnoreCase)
+            && (path.Equals("/", StringComparison.Ordinal) || path.Equals("/settings", StringComparison.Ordinal))
+            && string.Equals(fetchMode, "navigate", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(fetchDest, "document", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool HasValidRequestToken(HttpRequestData request)
+    {
+        if (!request.Headers.TryGetValue("X-PhoneBox-Token", out var suppliedToken))
+            return false;
+
+        var expectedBytes = Encoding.ASCII.GetBytes(_requestToken);
+        var suppliedBytes = Encoding.ASCII.GetBytes(suppliedToken);
+        return suppliedBytes.Length == expectedBytes.Length
+            && CryptographicOperations.FixedTimeEquals(suppliedBytes, expectedBytes);
+    }
+
     private async Task RouteAsync(NetworkStream stream, HttpRequestData request, CancellationToken cancellationToken)
     {
         var path = request.Path;
+        // A minimal, read-only health endpoint is intentionally unauthenticated so
+        // the updater can verify startup without receiving the browser session token.
+        if (request.Method == "GET" && path == "/health")
+        {
+            await WriteJsonAsync(stream, 200, new { running = true, version = ProductInfo.Version }, cancellationToken);
+            return;
+        }
+
         if (request.Method == "GET" && (path == "/" || path == "/settings"))
         {
             await WriteHtmlAsync(stream, ReadSettingsHtml(), cancellationToken);
@@ -169,10 +275,29 @@ internal sealed class LocalSettingsServer : IDisposable
 
         if (request.Method == "POST" && path == "/api/update/install")
         {
+            if (Interlocked.CompareExchange(ref _maintenanceScheduled, 1, 0) != 0)
+            {
+                await WriteJsonAsync(stream, 409, new { success = false, message = "Outra operação de manutenção já está em andamento." }, cancellationToken);
+                return;
+            }
+
             var result = await _updates.PrepareAndLaunchAsync();
-            await WriteJsonAsync(stream, result.Success ? 202 : 409,
-                new { success = result.Success, message = result.Message }, cancellationToken);
-            if (result.Success)
+            if (!result.Success)
+            {
+                Volatile.Write(ref _maintenanceScheduled, 0);
+                await WriteJsonAsync(stream, 409,
+                    new { success = false, message = result.Message }, cancellationToken);
+                return;
+            }
+
+            // Once the updater helper has started, keep the maintenance lock and
+            // shut down even if the browser closes before receiving the response.
+            try
+            {
+                await WriteJsonAsync(stream, 202,
+                    new { success = true, message = result.Message }, cancellationToken);
+            }
+            finally
             {
                 _ = Task.Run(async () =>
                 {
@@ -347,7 +472,13 @@ internal sealed class LocalSettingsServer : IDisposable
 
         if (request.Method == "POST" && path == "/api/shutdown")
         {
-            await WriteJsonAsync(stream, 200, new { success = true, message = "Complemento encerrado." }, cancellationToken);
+            if (Interlocked.CompareExchange(ref _maintenanceScheduled, 1, 0) != 0)
+            {
+                await WriteJsonAsync(stream, 409, new { success = false, message = "Outra operação de manutenção já está em andamento." }, cancellationToken);
+                return;
+            }
+
+            await WriteJsonAsync(stream, 202, new { success = true, message = "Encerramento agendado." }, cancellationToken);
             _ = Task.Run(async () =>
             {
                 await Task.Delay(150);
@@ -358,30 +489,55 @@ internal sealed class LocalSettingsServer : IDisposable
 
         if (request.Method == "POST" && path == "/api/uninstall")
         {
-            var data = DeserializeBody<UninstallRequest>(request.Body);
-            if (!UninstallScheduler.CanUninstall(Program.ExecutablePath))
-                throw new HttpInputException(409, "O complemento não está sendo executado a partir da pasta padrão instalada. Execute o instalador da release e abra as configurações pelo arquivo Abrir-Configuracoes.exe.");
+            if (Interlocked.CompareExchange(ref _maintenanceScheduled, 1, 0) != 0)
+            {
+                await WriteJsonAsync(stream, 409, new { success = false, message = "Outra operação de manutenção já está em andamento." }, cancellationToken);
+                return;
+            }
 
-            // The cleanup helper waits for this process to exit, then removes the
-            // installed executable, shortcuts and optionally user data.
-            var cleanupScript = UninstallScheduler.Schedule(data.RemoveUserData, data.RemovePackageFiles);
-            await WriteJsonAsync(stream, 200, new
+            string cleanupScript;
+            UninstallRequest data;
+            try
             {
-                success = true,
-                message = data.RemoveUserData && data.RemovePackageFiles
-                    ? "Desinstalação agendada. Aplicativo, dados do usuário e pasta extraída serão removidos."
-                    : data.RemovePackageFiles
-                        ? "Desinstalação agendada. O aplicativo e a pasta extraída serão removidos; configurações e logs serão preservados."
-                        : data.RemoveUserData
-                            ? "Desinstalação agendada. O aplicativo, as configurações e os logs serão removidos."
-                            : "Desinstalação agendada. As configurações e os logs serão preservados.",
-                cleanup = Path.GetFileName(cleanupScript)
-            }, cancellationToken);
-            _ = Task.Run(async () =>
+                data = DeserializeBody<UninstallRequest>(request.Body);
+                if (!UninstallScheduler.CanUninstall(Program.ExecutablePath))
+                    throw new HttpInputException(409, "O complemento não está sendo executado a partir da pasta padrão instalada. Execute o instalador da release e abra as configurações pelo arquivo Abrir-Configuracoes.exe.");
+
+                // The cleanup helper waits for this process to exit, then removes the
+                // installed executable, shortcuts and optionally user data.
+                cleanupScript = UninstallScheduler.Schedule(data.RemoveUserData, data.RemovePackageFiles);
+            }
+            catch
             {
-                await Task.Delay(350);
-                _window.RequestShutdown();
-            });
+                Volatile.Write(ref _maintenanceScheduled, 0);
+                throw;
+            }
+
+            // A helper has already been launched. Finish the shutdown even when the
+            // browser disconnects before it receives this confirmation.
+            try
+            {
+                await WriteJsonAsync(stream, 202, new
+                {
+                    success = true,
+                    message = data.RemoveUserData && data.RemovePackageFiles
+                        ? "Desinstalação agendada. Aplicativo, dados do usuário e pasta extraída serão removidos."
+                        : data.RemovePackageFiles
+                            ? "Desinstalação agendada. O aplicativo e a pasta extraída serão removidos; configurações e logs serão preservados."
+                            : data.RemoveUserData
+                                ? "Desinstalação agendada. O aplicativo, as configurações e os logs serão removidos."
+                                : "Desinstalação agendada. As configurações e os logs serão preservados.",
+                    cleanup = Path.GetFileName(cleanupScript)
+                }, cancellationToken);
+            }
+            finally
+            {
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(350);
+                    _window.RequestShutdown();
+                });
+            }
             return;
         }
 
@@ -488,8 +644,15 @@ internal sealed class LocalSettingsServer : IDisposable
         catch (JsonException) { throw new HttpInputException(400, "JSON inválido."); }
     }
 
-    private static string ReadSettingsHtml() => ReadEmbeddedText("PhoneBoxKeyboardAddon.Web.settings.html",
-        "A página HTML não foi incorporada ao executável.");
+    private string ReadSettingsHtml()
+    {
+        const string tokenPlaceholder = "__PHONEBOX_REQUEST_TOKEN__";
+        var html = ReadEmbeddedText("PhoneBoxKeyboardAddon.Web.settings.html",
+            "A página HTML não foi incorporada ao executável.");
+        if (!html.Contains(tokenPlaceholder, StringComparison.Ordinal))
+            throw new InvalidOperationException("O marcador do token de sessão não foi encontrado no painel HTML.");
+        return html.Replace(tokenPlaceholder, _requestToken, StringComparison.Ordinal);
+    }
 
     private static string ReadSettingsCss() => ReadEmbeddedText("PhoneBoxKeyboardAddon.Web.settings.css",
         "O arquivo CSS não foi incorporado ao executável.");
@@ -528,8 +691,10 @@ internal sealed class LocalSettingsServer : IDisposable
             var count = await stream.ReadAsync(buffer.AsMemory(), cancellationToken);
             if (count == 0) return null;
             received.AddRange(buffer.AsSpan(0, count).ToArray());
-            if (received.Count > MaxHeaderBytes) throw new HttpInputException(413, "Cabeçalho HTTP muito grande.");
             headerEnd = FindHeaderEnd(received);
+            if ((headerEnd < 0 && received.Count > MaxHeaderBytes)
+                || (headerEnd >= 0 && headerEnd + 4 > MaxHeaderBytes))
+                throw new HttpInputException(413, "Cabeçalho HTTP muito grande.");
         }
 
         var bytes = received.ToArray();
@@ -544,14 +709,19 @@ internal sealed class LocalSettingsServer : IDisposable
         foreach (var line in lines.Skip(1))
         {
             var colon = line.IndexOf(':');
-            if (colon <= 0) continue;
-            headers[line[..colon].Trim()] = line[(colon + 1)..].Trim();
+            if (colon <= 0) throw new HttpInputException(400, "Cabeçalho HTTP inválido.");
+            var headerName = line[..colon].Trim();
+            if (!headers.TryAdd(headerName, line[(colon + 1)..].Trim()))
+                throw new HttpInputException(400, "Cabeçalho HTTP duplicado.");
         }
 
         if (headers.ContainsKey("Transfer-Encoding")) throw new HttpInputException(400, "Transfer-Encoding não é aceito.");
+        if (headers.ContainsKey("Expect")) throw new HttpInputException(417, "Expect não é aceito pelo servidor local.");
         var contentLength = 0;
         if (headers.TryGetValue("Content-Length", out var lengthText)
-            && (!int.TryParse(lengthText, out contentLength) || contentLength < 0 || contentLength > MaxBodyBytes))
+            && (!int.TryParse(lengthText, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out contentLength)
+                || contentLength < 0 || contentLength > MaxBodyBytes))
             throw new HttpInputException(413, "Corpo HTTP muito grande ou inválido.");
 
         var bodyStart = headerEnd + 4;
@@ -567,9 +737,15 @@ internal sealed class LocalSettingsServer : IDisposable
         }
 
         var rawPath = first[1];
+        if (!rawPath.StartsWith("/", StringComparison.Ordinal) || rawPath.StartsWith("//", StringComparison.Ordinal))
+            throw new HttpInputException(400, "Caminho HTTP inválido.");
         var question = rawPath.IndexOf('?');
         var path = question >= 0 ? rawPath[..question] : rawPath;
-        return new HttpRequestData(first[0].ToUpperInvariant(), Uri.UnescapeDataString(path), headers,
+        try { path = Uri.UnescapeDataString(path); }
+        catch (UriFormatException) { throw new HttpInputException(400, "Caminho HTTP inválido."); }
+        if (path.Contains('\\') || path.Contains('\0'))
+            throw new HttpInputException(400, "Caminho HTTP inválido.");
+        return new HttpRequestData(first[0].ToUpperInvariant(), path, headers,
             Encoding.UTF8.GetString(body));
     }
 
@@ -587,6 +763,7 @@ internal sealed class LocalSettingsServer : IDisposable
     {
         var body = Encoding.UTF8.GetBytes(html);
         await WriteResponseAsync(stream, 200, "text/html; charset=utf-8", body,
+            "Cache-Control: no-store\r\nX-Frame-Options: DENY\r\nCross-Origin-Resource-Policy: same-origin\r\n" +
             "Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n",
             cancellationToken);
     }
@@ -611,8 +788,11 @@ internal sealed class LocalSettingsServer : IDisposable
     {
         var reason = status switch
         {
-            200 => "OK", 400 => "Bad Request", 403 => "Forbidden", 404 => "Not Found",
-            413 => "Payload Too Large", 500 => "Internal Server Error", 503 => "Service Unavailable", _ => "OK"
+            200 => "OK", 202 => "Accepted", 400 => "Bad Request", 403 => "Forbidden",
+            404 => "Not Found", 408 => "Request Timeout", 409 => "Conflict",
+            413 => "Payload Too Large", 415 => "Unsupported Media Type",
+            417 => "Expectation Failed", 500 => "Internal Server Error",
+            503 => "Service Unavailable", _ => "Unknown"
         };
         var header = Encoding.ASCII.GetBytes(
             $"HTTP/1.1 {status} {reason}\r\nContent-Type: {contentType}\r\nContent-Length: {body.Length}\r\n" +

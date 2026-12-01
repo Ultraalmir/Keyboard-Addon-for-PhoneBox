@@ -7,6 +7,7 @@ Este documento é destinado a mantenedores e colaboradores. Usuários finais dev
 - URL: https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox
 - Branch principal: `main`
 - Última versão publicada: `1.5.3` (27/11/2026)
+- Próxima versão em preparação: `1.5.4` (migração automática para assinatura digital RSA-PSS)
 
 ## Requisitos para compilar
 
@@ -31,7 +32,7 @@ Abra o PowerShell na raiz do repositório e execute, nesta ordem:
 
 O script `publish-windows.ps1` restaura as dependências, compila o projeto principal em Release, executa os testes internos (`--self-test`) e publica dois executáveis Windows `win-x64` autocontidos: o aplicativo em `artifacts\publish\PhoneBoxKeyboardAddon.exe` e o launcher em `artifacts\publish-launcher\Abrir-Configuracoes.exe`. O launcher incorpora o mesmo ícone ICO do aplicativo.
 
-O script `package.ps1` reúne os arquivos publicados, o README, o launcher, a licença e os scripts de instalação/desinstalação em `artifacts\PhoneBoxKeyboardAddon-win-x64.zip`. Também gera `PhoneBoxPackage.manifest` dentro do ZIP, com o inventário e os hashes SHA-256 dos arquivos que serão usados para validar a remoção opcional da pasta extraída. Gera ainda `artifacts\SHA256SUMS.txt`, com o nome e o SHA-256 do ZIP, no mesmo formato que o atualizador espera. Os workflows CI e Release chamam esses mesmos scripts para evitar divergência de empacotamento.
+O script `package.ps1` reúne os arquivos publicados, o README, o launcher, a licença e os scripts de instalação/desinstalação em `artifacts\PhoneBoxKeyboardAddon-signed-win-x64.zip`. Também gera `PhoneBoxPackage.manifest` dentro do ZIP, com o inventário e os hashes SHA-256 dos arquivos que serão usados para validar a remoção opcional da pasta extraída. Gera ainda `artifacts\SHA256SUMS.txt`, com o nome e o SHA-256 do ZIP, no mesmo formato que o atualizador espera. A opção `-IncludeLegacyTransitionPackage` gera, adicionalmente, uma cópia byte a byte com o nome antigo `PhoneBoxKeyboardAddon-win-x64.zip` e acrescenta seu hash ao manifesto. Esse modo é reservado à migração da versão 1.5.4.
 
 ### Validação manual
 
@@ -90,7 +91,26 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-O workflow **Release**, acionado por tags `v*`, primeiro exige que a tag corresponda à versão do aplicativo, do launcher e de `ProductInfo.Version`, e que o changelog contenha uma data válida para essa versão. Em seguida, analisa a sintaxe dos helpers, compila os dois executáveis Windows x64 autocontidos, valida o inventário e os hashes internos do ZIP, gera `SHA256SUMS.txt` e publica os dois assets na página **Releases** do GitHub. O launcher `Abrir-Configuracoes.exe` é incluído no ZIP oficial com ícone incorporado. O comando de publicação usa `--verify-tag` para confirmar que a tag existe.
+O workflow **Release**, acionado por tags `v*`, primeiro exige que a tag corresponda à versão do aplicativo, do launcher e de `ProductInfo.Version`, e que o changelog contenha uma data válida para essa versão. Em seguida, analisa a sintaxe dos helpers, compila os dois executáveis Windows x64 autocontidos, valida o inventário e os hashes internos do ZIP, gera `SHA256SUMS.txt`, assina digitalmente o checksum com RSA-PSS/SHA-256 e publica o ZIP, o checksum e a assinatura na página **Releases** do GitHub. O launcher `Abrir-Configuracoes.exe` é incluído no ZIP oficial com ícone incorporado. O comando de publicação usa `--verify-tag` para confirmar que a tag existe.
+
+### Migração automática para a primeira release assinada
+
+A release **1.5.4** é a ponte de compatibilidade para instalações 1.5.3 ou anteriores. Ela publica dois nomes para o mesmo ZIP, com conteúdo rigorosamente idêntico:
+
+- `PhoneBoxKeyboardAddon-win-x64.zip`: nome que o atualizador antigo (1.5.3) procura e valida pelo SHA-256.
+- `PhoneBoxKeyboardAddon-signed-win-x64.zip`: nome que o atualizador novo procura e valida por assinatura RSA-PSS.
+
+O `SHA256SUMS.txt` da 1.5.4 contém as duas entradas, e o workflow assina o manifesto completo. Assim, o atualizador antigo encontra a entrada com o nome antigo e conclui a atualização automática; o atualizador novo verifica a assinatura de todo o manifesto e usa somente a entrada do pacote `-signed-`. Não é necessário baixar e instalar a 1.5.4 manualmente quando o atualizador 1.5.3 consegue acessar a release e a instalação atende aos requisitos de atualização automática.
+
+A compatibilidade de transição é publicada somente quando a tag é exatamente `v1.5.4`. A partir da **1.5.5**, o pacote legado deixa de ser gerado e publicado: o atualizador exige o ZIP assinado, o manifesto e sua assinatura. Não existe fallback para SHA-256 sem assinatura nas versões novas.
+
+A transição 1.5.4 ainda herda o limite de segurança do atualizador antigo: SHA-256 isolado verifica que o arquivo corresponde ao hash publicado, mas não autentica quem publicou o hash. A partir da 1.5.4 instalada, a assinatura RSA-PSS autentica o manifesto antes da atualização.
+
+### Chave de assinatura do atualizador
+
+O atualizador verifica a assinatura RSA-PSS de `SHA256SUMS.txt` usando a chave pública fixada em `UpdateManager.cs`. A chave privada correspondente nunca deve ser adicionada ao repositório. Configure em **Settings → Secrets and variables → Actions** o secret de repositório `PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY`, contendo o PEM privado RSA correspondente à chave pública incorporada. Antes de assinar, `scripts/sign-release-manifest.ps1` deriva a chave pública do segredo, compara-a com a chave pública de `UpdateManager.cs`, assina o manifesto e verifica a assinatura gerada. Se o segredo estiver ausente, inválido ou pertencer a outra chave, a publicação é interrompida antes de criar a Release.
+
+A chave privada de produção deve ser armazenada em local seguro, com acesso restrito e backup protegido. Não a coloque em arquivos versionados, artefatos públicos, logs ou variáveis não secretas. A rotação exige publicar a nova chave pública no aplicativo e manter a chave privada correspondente no secret antes de lançar a versão que exige a nova assinatura.
 
 ## GitHub Pages
 

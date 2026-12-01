@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory=$true)][string]$ExpectedSha256
 )
 $ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
 $appName = 'PhoneBoxKeyboardAddon.exe'
 $launcherName = 'Abrir-Configuracoes.exe'
 $appTarget = Join-Path $InstallDirectory $appName
@@ -19,6 +20,7 @@ $resultDir = Join-Path $env:APPDATA 'PhoneBoxKeyboardAddon'
 $resultFile = Join-Path $resultDir 'update-result.txt'
 $appReplaced = $false
 $launcherReplaced = $false
+$newProcess = $null
 $launcherWasPresent = $false
 
 function Write-UpdateLog([string]$Message) {
@@ -32,39 +34,189 @@ function Write-UpdateResult([string]$Status, [string]$ResultVersion) {
     Move-Item -LiteralPath $temporaryResult -Destination $resultFile -Force
 }
 
+
+function Test-FlatPackageArchive([string]$Path) {
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        if ($archive.Entries.Count -lt 7 -or $archive.Entries.Count -gt 100) {
+            throw 'O pacote contém uma quantidade inesperada de arquivos.'
+        }
+
+        $entryMap = [System.Collections.Generic.Dictionary[string, object]]::new([StringComparer]::OrdinalIgnoreCase)
+        [long]$expandedBytes = 0
+        foreach ($entry in $archive.Entries) {
+            $name = [string]$entry.FullName
+            if ([string]::IsNullOrWhiteSpace($name) -or $name -ne $entry.Name -or
+                $name.Contains('/') -or $name.Contains('\') -or $name.Contains(':') -or
+                $name -in @('.', '..')) {
+                throw "Caminho não permitido no pacote: $name"
+            }
+            if ($entryMap.ContainsKey($name)) { throw "Arquivo duplicado no pacote: $name" }
+            if ($entry.Length -gt 200MB) { throw "Arquivo acima do limite permitido: $name" }
+            $expandedBytes += $entry.Length
+            if ($expandedBytes -gt 400MB) { throw 'O pacote excede o limite total de conteúdo descompactado.' }
+            $entryMap.Add($name, $entry)
+        }
+
+        foreach ($required in @($appName, $launcherName, 'install.ps1', 'uninstall.ps1', 'README.md', 'LICENSE', 'PhoneBoxPackage.manifest')) {
+            if (-not $entryMap.ContainsKey($required)) { throw "Arquivo obrigatório ausente: $required" }
+        }
+        if ($entryMap[$appName].Length -lt 100000 -or $entryMap[$launcherName].Length -lt 100000) {
+            throw 'Um dos executáveis do pacote é muito pequeno ou inválido.'
+        }
+
+        $manifestEntry = $entryMap['PhoneBoxPackage.manifest']
+        if ($manifestEntry.Length -lt 100 -or $manifestEntry.Length -gt 1MB) {
+            throw 'O manifesto do pacote está fora do tamanho permitido.'
+        }
+        $manifestStream = $manifestEntry.Open()
+        try {
+            $reader = [System.IO.StreamReader]::new($manifestStream, [System.Text.Encoding]::UTF8)
+            try { $manifest = $reader.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop }
+            finally { $reader.Dispose() }
+        }
+        finally { $manifestStream.Dispose() }
+
+        if ($manifest.format -ne 'PhoneBoxKeyboardAddonPackageManifest:v1' -or
+            $null -eq $manifest.files -or @($manifest.files).Count -eq 0) {
+            throw 'Formato do manifesto interno inválido.'
+        }
+
+        $expected = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($item in $manifest.files) {
+            $name = [string]$item.name
+            $hash = [string]$item.sha256
+            if ([string]::IsNullOrWhiteSpace($name) -or $name -ne [System.IO.Path]::GetFileName($name) -or
+                $name -in @('.', '..') -or $name.Contains(':') -or
+                $name -ieq 'PhoneBoxPackage.manifest' -or
+                $hash -notmatch '^[A-Fa-f0-9]{64}$' -or -not $expected.Add($name)) {
+                throw "Entrada inválida ou duplicada no manifesto: $name"
+            }
+            if (-not $entryMap.ContainsKey($name)) { throw "Arquivo listado no manifesto não existe no ZIP: $name" }
+
+            $entryStream = $entryMap[$name].Open()
+            $sha = [System.Security.Cryptography.SHA256]::Create()
+            try {
+                $actual = [BitConverter]::ToString($sha.ComputeHash($entryStream)).Replace('-', '').ToLowerInvariant()
+            }
+            finally { $sha.Dispose(); $entryStream.Dispose() }
+            if (-not [string]::Equals($actual, $hash, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "SHA-256 interno não corresponde para $name"
+            }
+        }
+
+        if ($entryMap.Count -ne ($expected.Count + 1)) { throw 'O ZIP contém arquivos extras ou não listados no manifesto.' }
+        foreach ($name in @($appName, $launcherName, 'install.ps1', 'uninstall.ps1', 'README.md', 'LICENSE')) {
+            if (-not $expected.Contains($name)) { throw "O manifesto não lista o arquivo obrigatório $name" }
+        }
+    }
+    finally { $archive.Dispose() }
+}
+
+function Get-FileProductVersion([string]$Path) {
+    return [string][System.Diagnostics.FileVersionInfo]::GetVersionInfo($Path).ProductVersion
+}
+
+function Wait-ForNewInstance([System.Diagnostics.Process]$Process, [string]$ExpectedVersion) {
+    $portFile = Join-Path $env:APPDATA 'PhoneBoxKeyboardAddon\control-panel.port'
+    $handler = [System.Net.Http.HttpClientHandler]::new()
+    $handler.UseProxy = $false
+    $client = [System.Net.Http.HttpClient]::new($handler)
+    $client.Timeout = [TimeSpan]::FromSeconds(2)
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        while ([DateTime]::UtcNow -lt $deadline) {
+            $Process.Refresh()
+            if ($Process.HasExited) { throw 'O novo processo encerrou antes de confirmar sua inicialização.' }
+            try {
+                if (Test-Path -LiteralPath $portFile -PathType Leaf) {
+                    $portText = (Get-Content -LiteralPath $portFile -Raw).Trim()
+                    $port = 0
+                    if ([int]::TryParse($portText, [ref]$port) -and $port -ge 47831 -and $port -le 47851) {
+                        $response = $client.GetAsync("http://127.0.0.1:$port/health").GetAwaiter().GetResult()
+                        try {
+                            if ($response.IsSuccessStatusCode) {
+                                $payload = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+                                if ($payload.running -eq $true -and $payload.version -eq $ExpectedVersion) {
+                                    return $true
+                                }
+                            }
+                        }
+                        finally { $response.Dispose() }
+                    }
+                }
+            }
+            catch [System.Exception] {
+                # The app may still be binding its loopback listener.
+            }
+            Start-Sleep -Milliseconds 500
+        }
+        throw 'A nova versão não respondeu ao endpoint local de saúde dentro de 15 segundos.'
+    }
+    finally { $client.Dispose(); $handler.Dispose() }
+}
+
 try {
+    if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'A versão recebida não segue MAJOR.MINOR.PATCH.' }
+    if ($ExpectedSha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'O SHA-256 esperado é inválido.' }
+    if (-not (Test-Path -LiteralPath $PackagePath -PathType Leaf)) { throw 'O pacote baixado não existe.' }
+
+    $expectedInstallDirectory = [System.IO.Path]::GetFullPath(
+        (Join-Path $env:LOCALAPPDATA 'Programs\PhoneBoxKeyboardAddon')
+    ).TrimEnd('\')
+    $actualInstallDirectory = [System.IO.Path]::GetFullPath($InstallDirectory).TrimEnd('\')
+    if (-not [string]::Equals($actualInstallDirectory, $expectedInstallDirectory, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'A pasta de destino não corresponde à instalação padrão do usuário.'
+    }
+    if (-not (Test-Path -LiteralPath $actualInstallDirectory -PathType Container)) {
+        throw 'A pasta de instalação não existe.'
+    }
+    if (([System.IO.File]::GetAttributes($actualInstallDirectory) -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw 'A pasta de instalação não pode ser um link ou junction.'
+    }
+
     Write-UpdateLog "Aguardando encerramento do processo $ParentPid."
     try { Wait-Process -Id $ParentPid -Timeout 45 -ErrorAction Stop } catch {
         if (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue) { throw 'O complemento não encerrou no prazo esperado.' }
     }
     if (-not (Test-Path -LiteralPath $appTarget -PathType Leaf)) { throw "Executável instalado não encontrado: $appTarget" }
+    if (([System.IO.File]::GetAttributes($appTarget) -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw 'O executável instalado não pode ser um link ou junction.'
+    }
+
     $actualHash = (Get-FileHash -LiteralPath $PackagePath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actualHash -ne $ExpectedSha256.ToLowerInvariant()) { throw 'O pacote mudou após a verificação SHA-256; atualização cancelada.' }
 
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+    Test-FlatPackageArchive -Path $PackagePath
+
     $archive = [System.IO.Compression.ZipFile]::OpenRead($PackagePath)
     try {
-        $entries = @($archive.Entries)
-        $appEntry = $entries | Where-Object { $_.FullName -ceq $appName } | Select-Object -First 1
-        $launcherEntry = $entries | Where-Object { $_.FullName -ceq $launcherName } | Select-Object -First 1
-        $manifestEntry = $entries | Where-Object { $_.FullName -ceq 'PhoneBoxPackage.manifest' } | Select-Object -First 1
-        if (-not $appEntry -or $appEntry.Length -lt 100000) { throw 'O pacote não contém um executável principal válido.' }
-        if (-not $launcherEntry -or $launcherEntry.Length -lt 100000) { throw 'O pacote não contém o launcher de configurações válido.' }
-        if (-not $manifestEntry -or $manifestEntry.Length -lt 100) { throw 'O pacote não contém o manifesto de inventário esperado.' }
+        $appEntry = $archive.Entries | Where-Object { $_.FullName -ceq $appName } | Select-Object -First 1
+        $launcherEntry = $archive.Entries | Where-Object { $_.FullName -ceq $launcherName } | Select-Object -First 1
 
-        $inputStream = $appEntry.Open()
-        try {
-            $outputStream = [System.IO.File]::Open($appStage, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
-            try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose() }
-        } finally { $inputStream.Dispose() }
+        foreach ($pair in @(@{Name=$appName; Entry=$appEntry}, @{Name=$launcherName; Entry=$launcherEntry})) {
+            $inputStream = $pair.Entry.Open()
+            try {
+                $targetStage = if ($pair.Name -eq $appName) { $appStage } else { $launcherStage }
+                $outputStream = [System.IO.File]::Open($targetStage, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+                try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            }
+            finally { $inputStream.Dispose() }
+        }
+    }
+    finally { $archive.Dispose() }
 
-        $inputStream = $launcherEntry.Open()
-        try {
-            $outputStream = [System.IO.File]::Open($launcherStage, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
-            try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose() }
-        } finally { $inputStream.Dispose() }
-    } finally { $archive.Dispose() }
+    foreach ($stage in @($appStage, $launcherStage)) {
+        if (-not (Test-Path -LiteralPath $stage -PathType Leaf)) { throw "Arquivo temporário não foi extraído: $stage" }
+        if (([System.IO.File]::GetAttributes($stage) -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Arquivo temporário inesperado: $stage"
+        }
+        if ((Get-FileProductVersion $stage) -ne $Version) {
+            throw "O ProductVersion de $(Split-Path -Leaf $stage) não corresponde à release $Version."
+        }
+    }
 
     if (Test-Path -LiteralPath $appBackup) { Remove-Item -LiteralPath $appBackup -Force }
     if (Test-Path -LiteralPath $launcherBackup) { Remove-Item -LiteralPath $launcherBackup -Force }
@@ -82,11 +234,9 @@ try {
 
     Write-UpdateLog "Executável principal e launcher atualizados para $Version."
     $newProcess = Start-Process -FilePath $appTarget -ArgumentList '--background' -WorkingDirectory $InstallDirectory -PassThru
-    Start-Sleep -Seconds 3
-    $newProcess.Refresh()
-    if ($newProcess.HasExited) { throw 'A nova versão encerrou inesperadamente durante a inicialização.' }
+    [void](Wait-ForNewInstance -Process $newProcess -ExpectedVersion $Version)
 
-    Write-UpdateLog 'Nova versão iniciada com sucesso.'
+    Write-UpdateLog 'Nova versão iniciou e respondeu ao endpoint /health com a versão esperada.'
     if (Test-Path -LiteralPath $appBackup) { Remove-Item -LiteralPath $appBackup -Force }
     if (Test-Path -LiteralPath $launcherBackup) { Remove-Item -LiteralPath $launcherBackup -Force }
     Remove-Item -LiteralPath (Split-Path -Parent $PackagePath) -Recurse -Force -ErrorAction SilentlyContinue
@@ -94,6 +244,14 @@ try {
 }
 catch {
     Write-UpdateLog ("Falha: " + $_.Exception.Message)
+
+    if ($newProcess -and -not $newProcess.HasExited) {
+        try {
+            Stop-Process -Id $newProcess.Id -Force -ErrorAction Stop
+            Wait-Process -Id $newProcess.Id -Timeout 10 -ErrorAction SilentlyContinue
+        }
+        catch { Write-UpdateLog ("Não foi possível encerrar a nova instância antes do rollback: " + $_.Exception.Message) }
+    }
 
     if ($launcherReplaced) {
         try {

@@ -1,5 +1,7 @@
 ﻿[CmdletBinding()]
-param()
+param(
+    [switch]$IncludeLegacyTransitionPackage
+)
 
 $ErrorActionPreference = 'Stop'
 
@@ -10,9 +12,10 @@ $appPublishDir = Join-Path $root 'artifacts\publish'
 $launcherPublishDir = Join-Path $root 'artifacts\publish-launcher'
 $packageDir = Join-Path $root 'artifacts\package'
 $artifactDir = Join-Path $root 'artifacts'
-$zip = Join-Path $artifactDir 'PhoneBoxKeyboardAddon-win-x64.zip'
+$zip = Join-Path $artifactDir 'PhoneBoxKeyboardAddon-signed-win-x64.zip'
+$legacyZip = Join-Path $artifactDir 'PhoneBoxKeyboardAddon-win-x64.zip'
 $checksumFile = Join-Path $artifactDir 'SHA256SUMS.txt'
-$legacyChecksumFile = Join-Path $artifactDir 'PhoneBoxKeyboardAddon-win-x64.zip.sha256'
+$signatureFile = Join-Path $artifactDir 'SHA256SUMS.txt.sig'
 $packageManifestName = 'PhoneBoxPackage.manifest'
 $packageManifestFormat = 'PhoneBoxKeyboardAddonPackageManifest:v1'
 
@@ -152,8 +155,9 @@ $manifestPath = Join-Path $packageDir $packageManifestName
 
 New-Item -ItemType Directory -Path $artifactDir -Force | Out-Null
 if (Test-Path $zip) { Remove-Item $zip -Force }
+if (Test-Path $legacyZip) { Remove-Item $legacyZip -Force }
 if (Test-Path $checksumFile) { Remove-Item $checksumFile -Force }
-if (Test-Path $legacyChecksumFile) { Remove-Item $legacyChecksumFile -Force }
+if (Test-Path $signatureFile) { Remove-Item $signatureFile -Force }
 Compress-Archive -Path (Join-Path $packageDir '*') -DestinationPath $zip -CompressionLevel Optimal
 
 # Validate the finished ZIP itself: every entry must be at the package root,
@@ -245,10 +249,31 @@ finally {
     $archive.Dispose()
 }
 
-$hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-Set-Content -LiteralPath $checksumFile -Value "$hash  PhoneBoxKeyboardAddon-win-x64.zip" -Encoding ascii
+$signedHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+$checksumLines = @("$signedHash  PhoneBoxKeyboardAddon-signed-win-x64.zip")
 
-Write-Host "Pacote: $zip" -ForegroundColor Green
+if ($IncludeLegacyTransitionPackage) {
+    # The first signature-aware release keeps the old filename for clients whose
+    # updater can verify only a SHA-256 line from SHA256SUMS.txt. The bytes are
+    # identical to the signed package; the signed manifest authenticates both names.
+    Copy-Item -LiteralPath $zip -Destination $legacyZip -Force
+    $legacyHash = (Get-FileHash -LiteralPath $legacyZip -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($legacyHash -ne $signedHash) {
+        throw 'O pacote de transição não corresponde byte a byte ao pacote assinado.'
+    }
+    $checksumLines += "$legacyHash  PhoneBoxKeyboardAddon-win-x64.zip"
+}
+
+[System.IO.File]::WriteAllLines(
+    $checksumFile,
+    [string[]]$checksumLines,
+    [System.Text.Encoding]::ASCII
+)
+
+Write-Host "Pacote assinado: $zip" -ForegroundColor Green
+if ($IncludeLegacyTransitionPackage) {
+    Write-Host "Pacote de transição SHA-256: $legacyZip" -ForegroundColor Green
+}
 Write-Host "Manifesto SHA-256: $checksumFile" -ForegroundColor Green
-Write-Host "SHA-256: $hash"
+Write-Host "SHA-256: $signedHash"
 Write-Host 'Estrutura do ZIP e hashes internos validados.' -ForegroundColor Green

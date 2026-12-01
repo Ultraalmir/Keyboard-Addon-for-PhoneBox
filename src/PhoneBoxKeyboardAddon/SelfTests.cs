@@ -15,6 +15,19 @@ internal static class SelfTests
         if (defaults.UiLanguage != "pt-BR") failures.Add("O idioma padrão da interface deve ser Português (Brasil).");
         if (defaults.SchemaVersion != 3) failures.Add("A configuração padrão deve usar o esquema v3.");
 
+        // Fetch Metadata regression: address-bar/ShellExecute navigation may be
+        // marked as "none", but only the top-level settings document GET is allowed.
+        if (!LocalSettingsServer.IsAllowedFetchSite("GET", "/", "none", "navigate", "document"))
+            failures.Add("A navegação iniciada pelo usuário para o documento de configurações deve ser permitida.");
+        if (!LocalSettingsServer.IsAllowedFetchSite("GET", "/settings", "none", "navigate", "document"))
+            failures.Add("A navegação iniciada pelo usuário para /settings deve ser permitida.");
+        if (LocalSettingsServer.IsAllowedFetchSite("POST", "/api/config", "none", "cors", "empty"))
+            failures.Add("Uma solicitação de API com Fetch Site none não deve ser permitida.");
+        if (LocalSettingsServer.IsAllowedFetchSite("GET", "/api/config", "none", "navigate", "document"))
+            failures.Add("Uma navegação para uma rota de API com Fetch Site none não deve ser permitida.");
+        if (LocalSettingsServer.IsAllowedFetchSite("GET", "/", "cross-site", "navigate", "document"))
+            failures.Add("Uma navegação cross-site para o painel deve ser rejeitada.");
+
         // Older settings files do not contain showTrayIcon. They must migrate with
         // the feature disabled so existing silent-start behavior is preserved.
         var schemaV2 = JsonSerializer.Deserialize<AddonSettings>("{\"schemaVersion\":2}", AddonSettings.JsonOptions);
@@ -96,8 +109,42 @@ internal static class SelfTests
             || PhoneBoxClient.RelativeNavigationPath(next: false) != "/api/goto/prev")
             failures.Add("Os atalhos relativos não apontam para os webhooks nativos do PhoneBox 0.9.31.");
         const string sampleHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-        if (UpdateManager.ReadExpectedHash(sampleHash + "  PhoneBoxKeyboardAddon-win-x64.zip") != sampleHash)
+        if (UpdateManager.ReadExpectedHash(sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip") != sampleHash)
             failures.Add("O verificador de atualização não reconheceu o checksum SHA-256 do pacote.");
+        const string legacyHash = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+        var transitionManifest =
+            sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip\n" +
+            legacyHash + "  PhoneBoxKeyboardAddon-win-x64.zip\n";
+        if (UpdateManager.ReadExpectedHash(transitionManifest) != sampleHash)
+            failures.Add("O atualizador com assinatura escolheu o hash do pacote legado em vez do pacote assinado.");
+
+        var checksumFixture = System.Text.Encoding.UTF8.GetBytes(transitionManifest);
+        var signatureFixture = Convert.FromBase64String(
+            "EqhG+tJK9mOa+t4zSVOlh4AY2VEviMaWP0s4ItXKenfLEjHKciE5ar6dv/dPIH/CoPI8FhPqpqRUjSyJxUHtrmXcTjgMbOLrdRgb+3Sf99vlWo6Ogzjrzy3jtvHqNH11/h6vvbg/5tjcVjTexVVwsFtW5wnB0oQ2BdDtM1AnDy2niFfZPSEEViQOmIpSCF61DKBW6lnb5g1mdVxinLg99kPVDpGrAogT93aMGR4nGuJRdgdudnSxefTfgletrp6jYUw2FXxON1CycqRUgpgbHITTj7ubjwCRFvw8SqzQMsI4f8TVQEnE9/9s2Sfcd4h6dEJGr2ThGhmXsPPO0SKwpkRMnfIAGmC9bxJMtzMjOiqIhOVSehazb0RpLo1LVetxuydq6tc6ZwYTpvfrbBwlqq4fpeRJQTvvb3QNAK3posACKaFK4UdU91wmi3jYzNzSbWabObvATwFWx/WkOT/LssfluSnyMQrlpYYGS9kX0IDAuw62PBIlekFlfsIE0QTr");
+        if (!UpdateManager.VerifyChecksumSignature(checksumFixture, signatureFixture))
+            failures.Add("A assinatura RSA-PSS válida do manifesto de transição com dois pacotes foi recusada.");
+        checksumFixture[0] ^= 0x01;
+        if (UpdateManager.VerifyChecksumSignature(checksumFixture, signatureFixture))
+            failures.Add("O verificador aceitou o hash do pacote assinado alterado após a assinatura.");
+        var alteredLegacyFixture = System.Text.Encoding.UTF8.GetBytes(transitionManifest);
+        var legacyHashOffset = System.Text.Encoding.UTF8.GetString(alteredLegacyFixture)
+            .IndexOf(legacyHash, StringComparison.Ordinal);
+        if (legacyHashOffset < 0)
+            failures.Add("O teste não encontrou a entrada legada no manifesto de transição.");
+        else
+        {
+            alteredLegacyFixture[legacyHashOffset] ^= 0x01;
+            if (UpdateManager.VerifyChecksumSignature(alteredLegacyFixture, signatureFixture))
+                failures.Add("O verificador aceitou a entrada SHA-256 legada alterada após a assinatura.");
+        }
+        try
+        {
+            _ = UpdateManager.ReadExpectedHash(
+                sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip\n" +
+                sampleHash + "  PhoneBoxKeyboardAddon-signed-win-x64.zip");
+            failures.Add("O parser aceitou entradas duplicadas para o checksum oficial.");
+        }
+        catch (InvalidDataException) { }
         if (SettingsValidator.Validate(defaults).Count != 0)
             failures.Add("A configuração padrão não passou na validação.");
 

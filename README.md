@@ -4,7 +4,7 @@
 
 Complemento independente para Windows que permite navegar pelas páginas do PhoneBox com atalhos globais de teclado. Não altera, injeta ou substitui arquivos do PhoneBox.
 
-![Versão](https://img.shields.io/badge/version-1.5.3-6478f5) ![Windows](https://img.shields.io/badge/platform-Windows%2011%20%7C%20supported%2010%20LTSC-0078D4) ![License](https://img.shields.io/badge/license-MIT-green)
+![Versão](https://img.shields.io/badge/version-1.5.4-6478f5) ![Windows](https://img.shields.io/badge/platform-Windows%2011%20%7C%20supported%2010%20LTSC-0078D4) ![License](https://img.shields.io/badge/license-MIT-green)
 
 ## Recursos
 
@@ -15,7 +15,7 @@ Complemento independente para Windows que permite navegar pelas páginas do Phon
 - Painel bilíngue com seletor Português (Brasil) / English; o idioma escolhido é salvo e mantido após reinicializações e atualizações.
 - Operação silenciosa em segundo plano: sem console ou janela principal; o ícone da bandeja é opcional e controlado no painel HTML.
 - Inicialização opcional com o Windows, usando um atalho na pasta Startup do usuário.
-- Verificador de novas versões integrado ao painel e atualização incremental assistida, com checksum SHA-256, backup e rollback; atalhos, preferências e logs são preservados.
+- Verificador de novas versões integrado ao painel e atualização incremental assistida, com assinatura digital RSA-PSS, verificação SHA-256 do pacote, backup e rollback; atalhos, preferências e logs são preservados.
 - Executável Windows x64 autocontido; o usuário final não precisa instalar o runtime .NET.
 
 ## Como os atalhos funcionam
@@ -47,7 +47,7 @@ Isso mantém a navegação sincronizada mesmo quando a página muda por toque, g
 
 O atualizador integrado foi introduzido na versão 1.5.0. Instalações anteriores, como a 1.4.0, precisam ser atualizadas manualmente uma vez usando o instalador da Release 1.5.0; a partir dela, versões posteriores podem usar a atualização integrada. A atualização automática só funciona para instalações feitas pelo instalador do projeto.
 
-O painel consulta as releases estáveis do GitHub. Quando encontra uma versão nova, permite baixar o pacote oficial, validar o SHA-256 e substituir o executável principal e o launcher de configurações instalados, com backup e rollback em caso de falha. O complemento é fechado e reiniciado automaticamente; `settings.json` e logs permanecem intactos. A atualização automática exige que o complemento tenha sido instalado pelo instalador do projeto.
+O painel consulta as releases estáveis do GitHub. Na migração para a verificação por assinatura, a versão 1.5.4 mantém um pacote com o nome antigo para permitir que instalações 1.5.3 ou anteriores façam a atualização automaticamente pelo SHA-256. Depois dessa ponte, a 1.5.4 e as versões seguintes exigem assinatura digital RSA-PSS do manifesto de checksums e conferem o SHA-256 do pacote antes de instalar. O atualizador substitui o executável principal e o launcher de configurações, com backup e rollback em caso de falha. O complemento é fechado e reiniciado automaticamente; `settings.json` e logs permanecem intactos. A atualização automática exige que o complemento tenha sido instalado pelo instalador do projeto.
 
 ## Requisitos
 
@@ -58,7 +58,7 @@ O painel consulta as releases estáveis do GitHub. Quando encontra uma versão n
 
 ## Instalar uma versão publicada
 
-1. Baixe `PhoneBoxKeyboardAddon-win-x64.zip` na página **Releases** do GitHub.
+1. Baixe `PhoneBoxKeyboardAddon-signed-win-x64.zip` na página **Releases** do GitHub.
 2. Extraia o pacote.
 3. Abra PowerShell na pasta extraída e execute:
 
@@ -108,10 +108,12 @@ As configurações são armazenadas fora da pasta de instalação e migradas aut
 ## Privacidade e segurança
 
 - O servidor da interface escuta somente em `127.0.0.1`, normalmente na porta `47831` (com fallback até `47851`); não é exposto à rede local.
-- O servidor valida os cabeçalhos `Host` e `Origin`, limita o tamanho das requisições e usa uma política CSP.
+- O painel recebe um token aleatório por execução; as rotas da API exigem esse token, validam `Host`, `Origin` e Fetch Metadata, limitam conexões simultâneas e tempo de leitura e usam uma política CSP. Isso reduz requisições forjadas por páginas de outras origens, mas não protege contra um processo local malicioso que consiga acessar a memória do usuário.
+- O endpoint local `/health` retorna somente o estado de execução e a versão para permitir que o atualizador confirme a inicialização da nova instância.
 - O destino do PhoneBox é restrito a HTTP em endereço loopback. O cliente não usa proxy, não segue redirecionamentos e chama apenas os endpoints locais `/api/config`, `/api/push`, `/api/goto/{page}`, `/api/goto/next` e `/api/goto/prev`. O verificador de versões consulta somente a API pública de Releases do repositório GitHub do projeto.
 - O complemento não usa conta, telemetria ou serviço de controle remoto. A única comunicação externa é a consulta/transferência opcional de releases do GitHub para verificar e atualizar o próprio complemento. Não solicita elevação de privilégios.
-- O servidor local não usa token de autenticação: as verificações de `Host` e `Origin` protegem o painel contra acesso web remoto/rebinding, mas não são uma barreira contra outros processos já executados na mesma conta do Windows. Não execute software local não confiável junto ao complemento.
+- O token de sessão é gerado novamente a cada execução e não é persistido em disco. As verificações de origem são proteções do navegador, não uma barreira contra malware ou outros processos locais executados com a mesma conta do Windows. Não execute software local não confiável junto ao complemento.
+- O atualizador da versão 1.5.4 em diante exige assinatura RSA-PSS do arquivo de checksums, valida o inventário e os hashes de todos os arquivos do ZIP, limita downloads e rejeita redirecionamentos para destinos não confiáveis. A compatibilidade SHA-256 sem assinatura existe somente para a migração automática à 1.5.4. A chave privada fica somente no secret `PHONEBOX_UPDATE_SIGNING_PRIVATE_KEY` do GitHub Actions.
 - Durante a captura de um atalho, os registros globais são suspensos temporariamente para que o navegador receba o teclado. Uma lease de 60 segundos restaura os atalhos se a página fechar inesperadamente.
 - As releases não são assinadas com Authenticode nesta versão; o SmartScreen pode exibir um aviso para executáveis baixados. Verifique o código-fonte, a release e o SHA-256 antes de executar.
 
