@@ -24,17 +24,20 @@ The built-in self-test verifies:
 - Loopback URL validation and settings JSON round-trip.
 - Dispatch to the HWND-owning thread and rejection of off-thread hotkey manager mutation.
 
-## Update security regression checklist
+## Integration and update-security regression checklist (not fully automated)
+
+Os itens desta seção descrevem testes de integração e regressão que precisam ser executados em ambiente controlado. A presença deles neste plano não significa que já foram executados. O CI atual compila e executa os self-tests; ele não simula toda a rede local, downloads reais ou o helper PowerShell de atualização.
 
 - Confirm the release signer refuses a missing/malformed private key and a valid RSA private key that does not match the public key embedded in `UpdateManager.cs`; confirm a matching key produces an RSA-PSS signature that the embedded public key verifies.
-- Confirm the v1.5.4 transition release contains both ZIP names with byte-identical content, a two-entry `SHA256SUMS.txt`, and a valid signature over the complete manifest.
-- Confirm a 1.5.3 installation selects the legacy ZIP checksum and can complete the 1.5.4 update automatically; confirm a 1.5.4 installation selects only the signed ZIP checksum and rejects a missing, invalid, or altered signature.
+- Confirm the published v1.5.4 transition release contains both ZIP names with byte-identical content, a two-entry `SHA256SUMS.txt`, and a valid RSA-PSS signature over the exact manifest bytes.
+- Confirm a 1.5.3 installation selects the legacy ZIP checksum and can complete the 1.5.4 update automatically. Record that the old updater validates SHA-256 only and does not authenticate the manifest signature.
+- Confirm a 1.5.4 installation selects only the signed ZIP checksum and rejects a missing, invalid, or altered signature.
 - Confirm releases from v1.5.5 onward contain only `PhoneBoxKeyboardAddon-signed-win-x64.zip`, `SHA256SUMS.txt`, and `SHA256SUMS.txt.sig`, with no legacy ZIP alias.
 - Confirm an altered checksum, altered signature, missing signature, duplicate package checksum, non-semver tag, malformed ZIP, duplicate ZIP entry, nested ZIP path, extra unlisted file, missing manifest file, and incorrect internal SHA-256 are rejected before PowerShell is launched.
 - Confirm downloads stop when package/checksum/signature exceed their respective limits, including when the server omits `Content-Length`.
 - Confirm asset redirects to non-HTTPS or untrusted hosts are rejected while official GitHub release asset hosts continue to work.
 - Confirm the helper validates the exact installation directory, rejects reparse points, checks both staged executable ProductVersion values, and repeats ZIP manifest/hash validation.
-- Confirm the updater only deletes backup files after the new process returns HTTP 200 from `/health` with the expected version.
+- Confirm the updater only attempts backup cleanup after the new process returns HTTP 200 from `/health` with the expected version. Also inject a failure while deleting each backup separately and verify cleanup cannot trigger an unsafe partial rollback.
 - Simulate startup failure and verify the new process is terminated, both previous executables are restored, and the old application restarts.
 - Confirm API requests without or with an incorrect session token receive HTTP 403, while requests from the current settings page continue working.
 - Confirm more than 16 simultaneous local connections are rejected with HTTP 503 and slow header/body uploads exceed the configured request-read timeout.
@@ -60,7 +63,7 @@ The built-in self-test verifies:
 15. Reserve a conflicting hotkey in another application and confirm the UI reports that Windows could not register it.
 16. Enable startup, sign out/in or restart Windows, and confirm the add-on starts without a console, main window, or tray icon.
 17. Open Settings using `Abrir-Configuracoes.exe` while the background instance is running and confirm a second process is not created.
-18. Publish a test release, open the settings panel, confirm the update notice and version comparison, then run the update. Confirm the checksum is validated, the installed main executable and settings launcher are replaced with backup/rollback, while settings/logs/shortcuts remain intact, and the add-on restarts.
+18. Publish a controlled test release, open the settings panel, confirm the update notice and version comparison, then run the update. Confirm the RSA-PSS signature over SHA256SUMS.txt is validated before the package hash, ZIP inventory and internal manifest; verify the installed main executable and launcher are replaced, settings/logs/shortcuts remain intact, the new process passes /health with the expected version, and the add-on restarts.
 19. Simulate a bad package/checksum and confirm installation is refused without changing the installed executable. Simulate a helper replacement/startup failure and confirm the previous executable is restored.
 20. Run `scripts\\uninstall.ps1`; confirm the app and shortcuts are removed while settings/logs remain unless `-RemoveSettings` is specified.
 21. Install from the official ZIP in a dedicated extraction folder. Confirm the installer creates `%APPDATA%\PhoneBoxKeyboardAddon\package-source.txt` and the hidden `.phonebox-keyboard-addon-package` marker, and that the panel enables **Also delete the extracted package folder**. Uninstall without selecting it and confirm the folder remains.
@@ -119,3 +122,40 @@ Global hotkey capture, Windows startup integration, USB-connected PhoneBox navig
 - Switch back to PT and confirm Brazilian Portuguese is restored.
 - Restart the add-on and confirm the last selected language is retained.
 - Upgrade from an earlier settings file without `uiLanguage`; confirm it defaults to `pt-BR` without resetting shortcuts.
+
+
+## Auditoria documental e evidências — versão 1.5.4 (30/11/2026)
+
+### Verificações manuais informadas como concluídas
+
+Durante a validação do candidato 1.5.4, foram informados como concluídos: abertura do painel de configurações; conexão com o PhoneBox; atalhos diretos das posições 1 a 7; ações Next/Previous; captura, alteração, salvamento e restauração dos atalhos; e cancelamento da captura.
+
+Esses resultados não comprovam, por si só, os itens abaixo. Em particular, **não há evidência registrada de que os slots 8 a 10, incluindo Numpad 0 para a posição 10, tenham sido testados manualmente**.
+
+### Itens manuais ainda sem evidência registrada
+
+- Testar os slots diretos 8, 9 e 10, incluindo Numpad 0.
+- Testar Next/Previous com mais de dez páginas e nos limites da primeira e última página.
+- Alterar a página por toque/swipe no PhoneBox e confirmar que Next/Previous parte da página realmente exibida.
+- Testar colisões de hotkey com outro aplicativo, desativação individual e desativação global.
+- Confirmar inicialização automática após reiniciar ou entrar novamente no Windows.
+- Executar as combinações de desinstalação e validar a preservação/remoção dos dados e da pasta extraída.
+- Executar a migração real de uma instalação 1.5.3 para 1.5.4 pelo atualizador legado. A publicação dos dois nomes de ZIP e a igualdade dos arquivos foram verificadas no release, mas isso não equivale a validar a atualização ponta a ponta em uma instalação 1.5.3.
+- Executar uma atualização assinada de 1.5.4 para uma versão posterior, quando ela existir, incluindo falhas induzidas de assinatura, download, substituição, inicialização e rollback.
+
+### Lacunas da automação na versão 1.5.4
+
+Os self-tests atuais cobrem verificações unitárias e de lógica interna, mas não exercitam um servidor TCP real nem a cadeia completa de atualização. Permanecem sem integração automatizada dedicada:
+
+- Solicitações HTTP reais para token ausente/incorreto/correto, Host/Origin/Fetch Metadata, Content-Type, cabeçalhos duplicados, Transfer-Encoding, limites de tamanho, clientes concorrentes e timeout de leitura.
+- Redirecionamentos reais, downloads interrompidos ou acima do limite, respostas sem Content-Length e validação completa de arquivos ZIP hostis.
+- Execução do helper PowerShell em diretório de instalação descartável, inclusive falhas separadas durante substituição, inicialização, restauração e exclusão de backups.
+
+Esses cenários devem ganhar testes de integração repetíveis antes de serem tratados como cobertos pelo CI. Até lá, devem ser executados manualmente conforme os itens deste plano e registrados com versão, ambiente e resultado.
+
+### Problemas conhecidos identificados na auditoria 1.5.4
+
+1. **Rollback após limpeza de backups:** depois de o novo processo passar pelo endpoint /health, o helper remove primeiro o backup do aplicativo e depois o backup do launcher, ainda dentro do bloco que pode disparar rollback. Se a primeira exclusão funcionar e a segunda falhar, o fluxo entra no tratamento de falha sem possuir os dois backups originais. Corrigir antes da próxima release: depois da confirmação de saúde, considerar a atualização confirmada e fazer a limpeza dos backups como melhor esforço, sem iniciar rollback por falha de limpeza; registrar aviso e manter qualquer backup remanescente para remoção posterior.
+2. **Recuperação de configuração:** o carregamento de configuração deve distinguir JSON malformado de falhas transitórias de leitura, acesso ou armazenamento. Apenas corrupção real do conteúdo deve acionar a recuperação por backup/padrões; erros de I/O/permissão devem ser reportados sem arriscar substituir uma configuração válida.
+3. **Proteção da branch principal:** o workflow CI executa o job windows-build em pull requests, mas o ruleset só bloqueia merge por CI quando esse nome de status estiver explicitamente configurado como obrigatório. Confirmar a regra no GitHub; a existência do workflow não basta.
+
