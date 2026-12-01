@@ -148,8 +148,12 @@ internal sealed class LocalSettingsServer : IDisposable
                     return;
                 }
 
-                if (request.Headers.TryGetValue("Sec-Fetch-Site", out var fetchSite)
-                    && !fetchSite.Equals("same-origin", StringComparison.OrdinalIgnoreCase))
+                if (!IsAllowedFetchSite(
+                    request.Method,
+                    request.Path,
+                    request.Headers.GetValueOrDefault("Sec-Fetch-Site"),
+                    request.Headers.GetValueOrDefault("Sec-Fetch-Mode"),
+                    request.Headers.GetValueOrDefault("Sec-Fetch-Dest")))
                 {
                     await WriteJsonAsync(stream, 403, new { error = "Contexto de navegação não permitido." }, cancellationToken);
                     return;
@@ -187,6 +191,27 @@ internal sealed class LocalSettingsServer : IDisposable
                 catch { }
             }
         }
+    }
+
+    internal static bool IsAllowedFetchSite(
+        string method,
+        string path,
+        string? fetchSite,
+        string? fetchMode,
+        string? fetchDest)
+    {
+        // Same-origin requests are the normal settings-page/API path. Browsers may
+        // label an address-bar, bookmark, or ShellExecute-opened document navigation
+        // as "none"; allow that only for the top-level GET of the settings document.
+        if (string.IsNullOrWhiteSpace(fetchSite)
+            || fetchSite.Equals("same-origin", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return fetchSite.Equals("none", StringComparison.OrdinalIgnoreCase)
+            && method.Equals("GET", StringComparison.OrdinalIgnoreCase)
+            && (path.Equals("/", StringComparison.Ordinal) || path.Equals("/settings", StringComparison.Ordinal))
+            && string.Equals(fetchMode, "navigate", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(fetchDest, "document", StringComparison.OrdinalIgnoreCase);
     }
 
     private bool HasValidRequestToken(HttpRequestData request)
