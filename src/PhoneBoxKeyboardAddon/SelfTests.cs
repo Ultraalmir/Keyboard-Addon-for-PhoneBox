@@ -15,6 +15,19 @@ internal static class SelfTests
         if (defaults.UiLanguage != "pt-BR") failures.Add("O idioma padrão da interface deve ser Português (Brasil).");
         if (defaults.SchemaVersion != 3) failures.Add("A configuração padrão deve usar o esquema v3.");
 
+        // Fetch Metadata regression: address-bar/ShellExecute navigation may be
+        // marked as "none", but only the top-level settings document GET is allowed.
+        if (!LocalSettingsServer.IsAllowedFetchSite("GET", "/", "none", "navigate", "document"))
+            failures.Add("A navegação iniciada pelo usuário para o documento de configurações deve ser permitida.");
+        if (!LocalSettingsServer.IsAllowedFetchSite("GET", "/settings", "none", "navigate", "document"))
+            failures.Add("A navegação iniciada pelo usuário para /settings deve ser permitida.");
+        if (LocalSettingsServer.IsAllowedFetchSite("POST", "/api/config", "none", "cors", "empty"))
+            failures.Add("Uma solicitação de API com Fetch Site none não deve ser permitida.");
+        if (LocalSettingsServer.IsAllowedFetchSite("GET", "/api/config", "none", "navigate", "document"))
+            failures.Add("Uma navegação para uma rota de API com Fetch Site none não deve ser permitida.");
+        if (LocalSettingsServer.IsAllowedFetchSite("GET", "/", "cross-site", "navigate", "document"))
+            failures.Add("Uma navegação cross-site para o painel deve ser rejeitada.");
+
         // Older settings files do not contain showTrayIcon. They must migrate with
         // the feature disabled so existing silent-start behavior is preserved.
         var schemaV2 = JsonSerializer.Deserialize<AddonSettings>("{\"schemaVersion\":2}", AddonSettings.JsonOptions);
