@@ -6,8 +6,8 @@ Este documento é destinado a mantenedores e colaboradores. Usuários finais dev
 
 - URL: https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox
 - Branch principal: `main`
-- Última versão publicada: `1.5.3` (27/11/2026)
-- Próxima versão em preparação: `1.5.4` (migração automática para assinatura digital RSA-PSS)
+- Última versão publicada: `1.5.4` (30/11/2026)
+- Próxima versão: nenhuma versão posterior anunciada.
 
 ## Requisitos para compilar
 
@@ -68,30 +68,35 @@ git push -u origin main
 
 ## Atualizações posteriores
 
-Após editar o código, documentação ou recursos, revise o diff e envie um commit normal:
+As alterações devem entrar por pull request; não faça commits de trabalho diretamente em `main`. Crie uma branch a partir da versão atualizada de `main`, implemente a alteração, revise o diff e envie a branch:
 
 ```powershell
+git switch main
+git pull --ff-only
+git switch -c tipo/descricao-curta
 git status
 git diff --check
 git add .
 git commit -m "Describe the change"
-git push
+git push -u origin tipo/descricao-curta
 ```
+
+Abra um pull request para `main`, confira se o job `windows-build` do workflow **CI** terminou com sucesso e resolva todas as falhas antes do merge. Depois do merge, confirme que `main` contém o commit esperado. A regra de proteção também deve exigir o status check `windows-build` e, de preferência, exigir que a branch esteja atualizada antes do merge. **Atenção:** a configuração do ruleset é independente do YAML; enquanto o status check não estiver marcado como obrigatório no ruleset, o GitHub apenas exibirá o resultado do CI e não bloqueará automaticamente um merge por falha.
 
 Não inclua executáveis locais, arquivos `bin/`, `obj/`, `artifacts/`, logs ou configurações pessoais. O `.gitignore` exclui os diretórios de build e arquivos locais conhecidos; confira sempre `git status` antes de confirmar.
 
 ## CI e publicação de Release
 
-O workflow **CI** é acionado em pushes para `main`/`master`, pull requests e execução manual. Ele valida a consistência das versões, analisa a sintaxe de todos os scripts PowerShell do instalador e dos helpers, restaura, compila, executa os self-tests, empacota e publica um pacote de teste como artefato.
+O workflow **CI** é acionado em pushes para `main`/`master`, pull requests e execução manual. O job exigível para proteção da branch é `windows-build`. Ele valida a consistência das versões, analisa a sintaxe de todos os scripts PowerShell do instalador e dos helpers, restaura, compila, executa os self-tests, empacota e publica um pacote de teste como artefato. O CI do GitHub não substitui testes manuais que dependem de hotkeys globais, sessão do Windows, conexão real com PhoneBox ou execução do helper de atualização.
 
-Antes de publicar uma Release, confirme que o CI da versão desejada terminou com sucesso. Atualize a versão em todos os pontos de origem: `src/PhoneBoxKeyboardAddon/PhoneBoxKeyboardAddon.csproj` (`Version` e `InformationalVersion`), `src/PhoneBoxKeyboardAddon/AddonPaths.cs` (`ProductInfo.Version`), `src/SettingsLauncher/SettingsLauncher.csproj` e badges dos dois READMEs. Atualize o cabeçalho da versão no `CHANGELOG.md` de `Em preparação` para a data real no formato `YYYY-MM-DD`; atualize também `docs/PUBLISHING.md` para refletir a nova última versão publicada e a próxima versão em preparação, quando existir. Faça o commit e envie para `main`. O workflow de Release confere a tag, os metadados de versão e a data do changelog antes de compilar. Depois crie e envie a tag correspondente, substituindo `vX.Y.Z` pela versão escolhida:
+Antes de publicar uma Release, confirme que o CI da versão desejada terminou com sucesso. Atualize a versão em todos os pontos de origem: `src/PhoneBoxKeyboardAddon/PhoneBoxKeyboardAddon.csproj` (`Version` e `InformationalVersion`), `src/PhoneBoxKeyboardAddon/AddonPaths.cs` (`ProductInfo.Version`), `src/SettingsLauncher/SettingsLauncher.csproj` e badges dos dois READMEs. Atualize o cabeçalho da versão no `CHANGELOG.md` de `Em preparação` para a data real no formato `YYYY-MM-DD`; atualize também `docs/PUBLISHING.md` para refletir a nova última versão publicada e a próxima versão em preparação, quando existir. Abra um pull request para `main`, aguarde o `windows-build` verde e faça o merge. Confirme que `main` contém o commit que será publicado. O workflow de Release confere a tag, os metadados de versão e a data do changelog antes de compilar. Só então crie e envie a tag correspondente, substituindo `vX.Y.Z` pela versão escolhida:
 
 ```powershell
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-O workflow **Release**, acionado por tags `v*`, primeiro exige que a tag corresponda à versão do aplicativo, do launcher e de `ProductInfo.Version`, e que o changelog contenha uma data válida para essa versão. Em seguida, analisa a sintaxe dos helpers, compila os dois executáveis Windows x64 autocontidos, valida o inventário e os hashes internos do ZIP, gera `SHA256SUMS.txt`, assina digitalmente o checksum com RSA-PSS/SHA-256 e publica o ZIP, o checksum e a assinatura na página **Releases** do GitHub. O launcher `Abrir-Configuracoes.exe` é incluído no ZIP oficial com ícone incorporado. O comando de publicação usa `--verify-tag` para confirmar que a tag existe.
+O workflow **Release**, acionado por tags `v*`, primeiro exige que a tag corresponda à versão do aplicativo, do launcher e de `ProductInfo.Version`, e que o changelog contenha uma data válida para essa versão. Em seguida, analisa a sintaxe dos helpers, compila os dois executáveis Windows x64 autocontidos, valida o inventário e os hashes internos do ZIP, gera `SHA256SUMS.txt`, assina os bytes exatos do manifesto com RSA-PSS/SHA-256 e publica o ZIP, o checksum e `SHA256SUMS.txt.sig` na página **Releases** do GitHub. O job de assinatura também compara a chave pública derivada do secret com a chave pública incorporada ao atualizador; uma chave ausente ou divergente interrompe a publicação. O launcher `Abrir-Configuracoes.exe` é incluído no ZIP oficial com ícone incorporado. O comando de publicação usa `--verify-tag` para confirmar que a tag existe.
 
 ### Migração automática para a primeira release assinada
 
@@ -120,12 +125,13 @@ A página estática fica em `site/` e é publicada pelo workflow `.github/workfl
 
 1. Valide as versões e a sintaxe dos scripts com `scripts\validate-version.ps1` e `scripts\validate-powershell.ps1`.
 2. Compile em Windows 11 x64 ou em uma edição/versão Windows 10 LTSC/Enterprise suportada, usando o .NET 10 SDK: `scripts\publish-windows.ps1`.
-3. Confirme os self-tests e siga `docs/TEST-PLAN.md` para os testes que dependem do Windows e do PhoneBox.
+3. Confirme os self-tests e siga `docs/TEST-PLAN.md` para os testes que dependem do Windows e do PhoneBox; registre o que foi efetivamente executado, sem converter itens de plano em resultados presumidos.
 4. Confira os arquivos modificados com `git status` e `git diff --check`.
-5. Atualize `CHANGELOG.md`, os READMEs e `docs/PUBLISHING.md` quando o comportamento, a compatibilidade, a instalação ou o estado da Release mudar.
-6. Aguarde o CI ficar verde antes de criar uma tag de Release; o workflow também exige data real no cabeçalho do changelog.
-7. Após a publicação, confira os arquivos, o checksum e as notas em GitHub Releases.
-8. Se o site tiver sido modificado, confira também a execução do workflow GitHub Pages e a página pública.
-9. Teste o launcher com e sem instalação, nas cópias da pasta extraída e da pasta instalada, além das combinações de desinstalação (preservar dados, remover dados e remover também a pasta extraída). Acrescente um arquivo pessoal e altere um arquivo do pacote para confirmar que o manifesto bloqueia a remoção da pasta.
+5. Atualize `CHANGELOG.md`, os READMEs e os documentos em `docs/` quando o comportamento, a compatibilidade, a instalação, o modelo de segurança ou o estado da Release mudar.
+6. Envie as alterações por pull request. Antes do merge, exija o job `windows-build` no ruleset `Protect main` e confirme que o CI está verde. A existência do workflow, por si só, não torna o status obrigatório.
+7. Só depois do merge e da confirmação do commit em `main`, crie a tag de Release. O workflow também exige data real no cabeçalho do changelog.
+8. Após a publicação, confira os arquivos, o checksum, a assinatura e as notas em GitHub Releases.
+9. Se o site tiver sido modificado, confira também a execução do workflow GitHub Pages e a página pública.
+10. Teste o launcher com e sem instalação, nas cópias da pasta extraída e da pasta instalada, além das combinações de desinstalação (preservar dados, remover dados e remover também a pasta extraída). Acrescente um arquivo pessoal e altere um arquivo do pacote para confirmar que o manifesto bloqueia a remoção da pasta.
 
 Para instalações 1.5.2, a atualização incremental não conhece o caminho onde o ZIP foi extraído. Para habilitar a remoção opcional da pasta antiga, extraia o ZIP 1.5.3 sobre o mesmo diretório e execute `install.ps1` nesse local. Se o pacote 1.5.3 for extraído em outro diretório, o caminho antigo não poderá ser inferido e precisará ser removido manualmente.
