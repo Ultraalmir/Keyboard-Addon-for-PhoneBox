@@ -44,9 +44,9 @@ PhoneBox 0.9.31 owns relative navigation. The add-on does not calculate a destin
 ## Security boundaries
 
 - The settings server binds to `IPAddress.Loopback`, never to `IPAddress.Any`.
-- The local settings API accepts requests only with the expected `Host`; requests with an `Origin` must match the local origin.
+- The local settings API requires a random per-process session token for every `/api/` route, in addition to the expected `Host`, matching `Origin` when supplied, and Fetch Metadata checks. The token is injected into the settings HTML; it is a browser/session boundary, not Windows-user or OS-process authentication.
 - The PhoneBox destination is restricted to loopback HTTP. The HTTP client disables proxy use and redirects and calls only fixed endpoints.
-- No cloud account, telemetry, or remote command endpoint is added. The only external requests are the optional GitHub Releases metadata/package/checksum requests used by the update feature. The local settings API has no bearer token and is intended for the signed-in user's local processes; Host/Origin validation is a browser-origin defense, not authentication against other software already running under the same Windows account.
+- No cloud account, telemetry, or remote command endpoint is added. The only external requests are GitHub Releases metadata and signed-package downloads used by the update feature. Software already running as the same Windows user may be able to inspect the settings page or process and obtain/use the token; the add-on does not claim isolation from malicious same-user processes.
 - The process runs as the signed-in user and does not request elevation.
 
 ## Update compatibility
