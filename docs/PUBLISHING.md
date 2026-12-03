@@ -4,7 +4,7 @@
 
 1. Abra o PR e aguarde o job Windows. Confira no log o teste do ZIP final em Windows PowerShell, a migração manual da 1.5.4, o rollback com launcher bloqueado e a resposta HTTP real do painel.
 2. Teste a candidata com o PhoneBox em um perfil descartável. Registre versão do Windows, versões de origem/destino, preferências antes/depois e resultado de cada caso de docs/TEST-PLAN.md.
-3. Para clientes 1.5.4, distribua instruções de atualização manual em pasta vazia preservando as configurações. O helper embutido na instalação antiga pode reverter a atualização. Somente anuncie migração automática após validação do caminho assinado real.
+3. Nas notas da release, explique como tentar a atualização pelo painel, conferir a versão após a reinicialização e recuperar pelo ZIP se a 1.5.4 fizer rollback. Registre o resultado da migração com o manifesto final assinado antes de classificá-la como validada.
 4. Antes da tag, revise a proteção das tags v* e habilite releases imutáveis se disponíveis para o repositório. Restrinja criação de tags aos publicadores e bloqueie alteração/exclusão. A regra da main e o teste de ancestralidade no workflow complementam esses controles.
 5. Após aprovação da candidata, registre a data real no CHANGELOG e remova o aviso de candidata dos READMEs mantendo as instruções de migração. O workflow assina o manifesto apenas na publicação. Confira o ZIP assinado, SHA256SUMS.txt e SHA256SUMS.txt.sig.
 

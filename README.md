@@ -1,6 +1,6 @@
 # PhoneBox Keyboard Add-on
 
-**Candidata 1.5.5.** Para migrar da 1.5.4, use o ZIP da nova versão após sua publicação. Extraia em uma pasta vazia e execute `install.ps1` com a mesma conta do Windows. Mantenha a instalação anterior e o arquivo de configurações. O atualizador já instalado na 1.5.4 pode reverter a atualização durante a verificação de saúde.
+**Candidata 1.5.5.** Após a publicação, você poderá tentar atualizar pelo painel da 1.5.4. Reabra o painel e confira a versão. Se aparecer 1.5.5, a atualização foi concluída. Se o painel informar falha ou voltar a mostrar 1.5.4, baixe o ZIP oficial da 1.5.5, extraia em uma pasta vazia e execute `install.ps1` com a mesma conta do Windows, sem desinstalar. O atualizador da 1.5.4 pode reverter a instalação durante a verificação de inicialização.
 
 🌐 **Site do projeto:** [ultraalmir.github.io/Keyboard-Addon-for-PhoneBox](https://ultraalmir.github.io/Keyboard-Addon-for-PhoneBox/) · [Download mais recente](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/latest)
 
