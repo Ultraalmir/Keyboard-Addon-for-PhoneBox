@@ -46,12 +46,7 @@ function Test-PublishedExecutable {
     $actualVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($Path).ProductVersion
     if ([string]::IsNullOrWhiteSpace([string]$actualVersion)) { return $false }
 
-    $expectedPattern = '^{0}(?:\+[0-9A-Za-z.-]+)?$' -f [regex]::Escape($ExpectedVersion)
-    return [regex]::IsMatch(
-        [string]$actualVersion,
-        $expectedPattern,
-        [System.Text.RegularExpressions.RegexOptions]::IgnoreCase
-    )
+    return [string]::Equals($actualVersion, $ExpectedVersion, [StringComparison]::Ordinal)
 }
 
 $appExpectedVersion = Get-ExpectedPublishVersion -ProjectPath $appProject

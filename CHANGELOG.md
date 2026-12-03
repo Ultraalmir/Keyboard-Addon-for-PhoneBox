@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+## [1.5.5] - Em preparação
+
+- O pacote exige ProductVersion idêntico à versão da release em ambos os executáveis.
+- O atualizador carrega System.Net.Http no Windows PowerShell, limita o tempo de download e separa confirmação de saúde, rollback e limpeza.
+- Erros de acesso às preferências preservam o arquivo original. JSON inválido exige backup antes da recuperação.
+- O instalador verifica o pacote antes de copiar e os scripts encerram somente a instância no caminho instalado.
+- O CI valida o ZIP em Windows PowerShell. A migração da 1.5.4 pelo instalador preserva a configuração existente.
+
 ## [1.5.4] - 2026-11-30
 
 ### Segurança

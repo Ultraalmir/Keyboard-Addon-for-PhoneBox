@@ -131,65 +131,6 @@ if (-not $launcherSource) {
     throw 'Abrir-Configuracoes.exe não encontrado. Use o ZIP oficial ou execute scripts\publish-windows.ps1.'
 }
 
-# Encerra a instância anterior antes de substituir os arquivos.
-$running = Get-Process -Name 'PhoneBoxKeyboardAddon' -ErrorAction SilentlyContinue
-
-if ($running) {
-    $running | Stop-Process -Force
-
-    $running | ForEach-Object {
-        try {
-            Wait-Process -Id $_.Id -Timeout 5 -ErrorAction SilentlyContinue
-        }
-        catch {}
-    }
-}
-
-New-Item -ItemType Directory -Path $installDir -Force | Out-Null
-New-Item -ItemType Directory -Path $settingsDir -Force | Out-Null
-
-# Arquivos do pacote que não pertencem à publicação do aplicativo.
-$excludedNames = @(
-    'install.ps1',
-    'uninstall.ps1',
-    'package.ps1',
-    'publish-windows.ps1',
-    'README.md',
-    'LICENSE',
-    'Abrir-Configuracoes.bat',
-    'Abrir-Configuracoes.exe',
-    'PhoneBoxPackage.manifest',
-    '.phonebox-keyboard-addon-package'
-)
-
-# Copia todos os arquivos da publicação, incluindo DLLs e arquivos do .NET.
-$runtimeFiles = Get-ChildItem -LiteralPath $sourceDir -File -Recurse |
-    Where-Object {
-        $relativePath = $_.FullName.Substring($sourceDir.Length).TrimStart([char[]]@('\', '/'))
-        $firstSegment = $relativePath.Split([char[]]@('\', '/'))[0]
-
-        $firstSegment -notin $excludedNames -and
-        $_.Extension -notin @('.ps1', '.md', '.bat')
-    }
-
-if (-not ($runtimeFiles | Where-Object Name -eq 'PhoneBoxKeyboardAddon.exe')) {
-    throw 'A publicação não contém PhoneBoxKeyboardAddon.exe.'
-}
-
-foreach ($file in $runtimeFiles) {
-    $relativePath = $file.FullName.Substring($sourceDir.Length).TrimStart([char[]]@('\', '/'))
-    $destination = Join-Path $installDir $relativePath
-    $destinationDirectory = Split-Path -Parent $destination
-
-    New-Item -ItemType Directory -Path $destinationDirectory -Force | Out-Null
-    Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
-}
-
-# Keep a copy beside the installed application. The extracted package can then
-# be removed independently without taking away the user's settings launcher.
-$installedLauncher = Join-Path $installDir 'Abrir-Configuracoes.exe'
-Copy-Item -LiteralPath $launcherSource -Destination $installedLauncher -Force
-
 # Register the extracted folder only when this is the official flat release package.
 # Repository checkouts and development folders are deliberately never registered.
 $packageRoot = (Resolve-Path -LiteralPath $PSScriptRoot).Path
@@ -251,9 +192,73 @@ if ($isReleasePackage) {
 }
 
 if ($isReleasePackage -and -not (Test-PhoneBoxPackageManifest -PackageRoot $packageRoot)) {
-    $isReleasePackage = $false
-    Write-Warning 'A pasta do pacote contém arquivos ausentes, extras ou modificados. A remoção automática dessa pasta ficará indisponível.'
+    throw 'Inventário ou hash inválido. Extraia o ZIP oficial em uma pasta vazia.'
 }
+
+if (($sourceDir -eq $PSScriptRoot) -and -not $isReleasePackage) {
+    throw 'Extraia o ZIP oficial em uma pasta vazia e tente novamente.'
+}
+
+# Encerra a instância anterior antes de substituir os arquivos.
+$installedExecutable = Join-Path $installDir 'PhoneBoxKeyboardAddon.exe'
+$running = Get-Process -Name 'PhoneBoxKeyboardAddon' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -eq $installedExecutable }
+
+if ($running) {
+    $running | Stop-Process -Force
+
+    $running | ForEach-Object {
+        try {
+            Wait-Process -Id $_.Id -Timeout 5 -ErrorAction SilentlyContinue
+        }
+        catch {}
+    }
+}
+
+New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+New-Item -ItemType Directory -Path $settingsDir -Force | Out-Null
+
+# Arquivos do pacote que não pertencem à publicação do aplicativo.
+$excludedNames = @(
+    'install.ps1',
+    'uninstall.ps1',
+    'package.ps1',
+    'publish-windows.ps1',
+    'README.md',
+    'LICENSE',
+    'Abrir-Configuracoes.bat',
+    'Abrir-Configuracoes.exe',
+    'PhoneBoxPackage.manifest',
+    '.phonebox-keyboard-addon-package'
+)
+
+# Copia todos os arquivos da publicação, incluindo DLLs e arquivos do .NET.
+$runtimeFiles = Get-ChildItem -LiteralPath $sourceDir -File -Recurse |
+    Where-Object {
+        $relativePath = $_.FullName.Substring($sourceDir.Length).TrimStart([char[]]@('\', '/'))
+        $firstSegment = $relativePath.Split([char[]]@('\', '/'))[0]
+
+        $firstSegment -notin $excludedNames -and
+        $_.Extension -notin @('.ps1', '.md', '.bat')
+    }
+
+if (-not ($runtimeFiles | Where-Object Name -eq 'PhoneBoxKeyboardAddon.exe')) {
+    throw 'A publicação não contém PhoneBoxKeyboardAddon.exe.'
+}
+
+foreach ($file in $runtimeFiles) {
+    $relativePath = $file.FullName.Substring($sourceDir.Length).TrimStart([char[]]@('\', '/'))
+    $destination = Join-Path $installDir $relativePath
+    $destinationDirectory = Split-Path -Parent $destination
+
+    New-Item -ItemType Directory -Path $destinationDirectory -Force | Out-Null
+    Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
+}
+
+# Keep a copy beside the installed application. The extracted package can then
+# be removed independently without taking away the user's settings launcher.
+$installedLauncher = Join-Path $installDir 'Abrir-Configuracoes.exe'
+Copy-Item -LiteralPath $launcherSource -Destination $installedLauncher -Force
 
 $packageSourceFile = Join-Path $settingsDir 'package-source.txt'
 if ($isReleasePackage) {

@@ -1,5 +1,11 @@
 # Test plan
 
+## Candidata 1.5.5
+
+A validação local de pacote compara os dois ProductVersion dentro do ZIP com a versão de lançamento. Os self-tests exercitam leitura bloqueada e recuperação de JSON corrompido com backup. Em runners Windows descartáveis, o CI baixa o ZIP 1.5.4 de hash conhecido e testa instalação manual, rollback durante a troca do launcher, atualização com o helper corrigido e acesso TCP ao painel com token ausente, incorreto e correto.
+
+Para homologar, registre separadamente a migração com o helper original 1.5.4 e manifesto assinado, a preservação dos atalhos personalizados, os slots 8 a 10, a navegação após toque no celular, conflitos de teclado, login do Windows e as combinações de desinstalação. Registre a versão e o ambiente de cada execução. Mantenha a instalação manual como caminho recomendado para 1.5.4 até validar essa migração assinada.
+
 Run the automated checks on a .NET 10-supported Windows 11 x64 release, or on a Windows 10 Enterprise/LTSC release that remains within Microsoft's support lifecycle and is supported by .NET 10:
 
 ```powershell

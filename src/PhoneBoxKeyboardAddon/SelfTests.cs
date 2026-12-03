@@ -7,9 +7,36 @@ namespace PhoneBoxKeyboardAddon;
 
 internal static class SelfTests
 {
+    private static void TestConfigRecovery(List<string> failures)
+    {
+        var directory = Directory.CreateTempSubdirectory("PhoneBox-config-test-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "settings.json");
+            var store = new ConfigStore(path);
+            var settings = store.Load();
+            settings.UiLanguage = "en";
+            store.Save(settings);
+            using (var locked = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                try { store.Load(); failures.Add("Locked settings were treated as readable."); }
+                catch (IOException) { }
+            }
+            if (store.Load().UiLanguage != "en" || directory.GetFiles("*.corrupt-*").Length != 0)
+                failures.Add("A transient read failure changed valid settings.");
+
+            File.WriteAllText(path, "{");
+            if (store.Load().UiLanguage != "pt-BR" || directory.GetFiles("*.corrupt-*").Length != 1
+                || File.ReadAllText(directory.GetFiles("*.corrupt-*")[0].FullName) != "{")
+                failures.Add("Invalid JSON was not preserved before recovery.");
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
     internal static int Run()
     {
         var failures = new List<string>();
+        TestConfigRecovery(failures);
         var defaults = AddonSettings.CreateDefault();
         if (defaults.ShowTrayIcon) failures.Add("O ícone da bandeja deve iniciar oculto por padrão.");
         if (defaults.UiLanguage != "pt-BR") failures.Add("O idioma padrão da interface deve ser Português (Brasil).");

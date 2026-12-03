@@ -281,10 +281,19 @@ internal sealed class LocalSettingsServer : IDisposable
                 return;
             }
 
-            var result = await _updates.PrepareAndLaunchAsync();
+            (bool Success, string Message) result;
+            var handedOff = false;
+            try
+            {
+                result = await _updates.PrepareAndLaunchAsync();
+                handedOff = result.Success;
+            }
+            finally
+            {
+                if (!handedOff) Volatile.Write(ref _maintenanceScheduled, 0);
+            }
             if (!result.Success)
             {
-                Volatile.Write(ref _maintenanceScheduled, 0);
                 await WriteJsonAsync(stream, 409,
                     new { success = false, message = result.Message }, cancellationToken);
                 return;

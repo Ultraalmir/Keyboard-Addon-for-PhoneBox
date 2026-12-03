@@ -1,10 +1,12 @@
 # PhoneBox Keyboard Add-on
 
+**Candidata 1.5.5.** Para migrar da 1.5.4, use o ZIP da nova versão após sua publicação. Extraia em uma pasta vazia e execute `install.ps1` com a mesma conta do Windows. Mantenha a instalação anterior e o arquivo de configurações. O atualizador já instalado na 1.5.4 pode reverter a atualização durante a verificação de saúde.
+
 🌐 **Site do projeto:** [ultraalmir.github.io/Keyboard-Addon-for-PhoneBox](https://ultraalmir.github.io/Keyboard-Addon-for-PhoneBox/) · [Download mais recente](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/latest)
 
 Complemento independente para Windows que permite navegar pelas páginas do PhoneBox com atalhos globais de teclado. Não altera, injeta ou substitui arquivos do PhoneBox.
 
-![Versão](https://img.shields.io/badge/version-1.5.4-6478f5) ![Windows](https://img.shields.io/badge/platform-Windows%2011%20%7C%20supported%2010%20LTSC-0078D4) ![License](https://img.shields.io/badge/license-MIT-green)
+![Versão](https://img.shields.io/badge/version-1.5.5-6478f5) ![Windows](https://img.shields.io/badge/platform-Windows%2011%20%7C%20supported%2010%20LTSC-0078D4) ![License](https://img.shields.io/badge/license-MIT-green)
 
 ## Recursos
 
