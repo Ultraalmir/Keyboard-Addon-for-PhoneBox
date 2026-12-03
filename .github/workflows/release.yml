@@ -2,6 +2,7 @@ name: Release
 
 on:
   push:
+    branches: [publish/v1.5.5]
     tags:
       - 'v*'
 
@@ -11,6 +12,8 @@ permissions:
 jobs:
   release-windows:
     runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ github.ref == 'refs/heads/publish/v1.5.5' && 'v1.5.5' || github.ref_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,7 +34,7 @@ jobs:
 
       - name: Validate release version, tag and changelog
         shell: pwsh
-        run: .\scripts\validate-version.ps1 -ExpectedVersion $env:GITHUB_REF_NAME -RequireDatedChangelog
+        run: .\scripts\validate-version.ps1 -ExpectedVersion $env:RELEASE_TAG -RequireDatedChangelog
 
       - name: Validate PowerShell syntax
         shell: pwsh
@@ -44,7 +47,7 @@ jobs:
       - name: Assemble package and checksum manifest
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF_NAME -eq 'v1.5.4') {
+          if ($env:RELEASE_TAG -eq 'v1.5.4') {
             .\scripts\package.ps1 -IncludeLegacyTransitionPackage
           }
           else {
@@ -71,11 +74,21 @@ jobs:
             'artifacts/SHA256SUMS.txt',
             'artifacts/SHA256SUMS.txt.sig'
           )
-          if ($env:GITHUB_REF_NAME -eq 'v1.5.4') {
+          if ($env:RELEASE_TAG -eq 'v1.5.4') {
             $releaseAssets += 'artifacts/PhoneBoxKeyboardAddon-win-x64.zip'
           }
 
-          & gh release create $env:GITHUB_REF_NAME @releaseAssets --verify-tag --title "PhoneBox Keyboard Add-on $env:GITHUB_REF_NAME" --generate-notes
+          $tagOptions = @('--verify-tag')
+          if ($env:GITHUB_REF -eq 'refs/heads/publish/v1.5.5') {
+            $existing = git ls-remote --tags origin refs/tags/v1.5.5
+            if ($LASTEXITCODE -ne 0 -or $existing) { throw 'Expected v1.5.5 to be a new tag.' }
+            $tagOptions = @('--target', $env:GITHUB_SHA)
+          }
+          $notes = @()
+          if ($env:RELEASE_TAG -eq 'v1.5.5') {
+            $notes = @('--notes', 'Você pode tentar atualizar pelo painel da 1.5.4. Reabra o painel e confira a versão. Se houver falha ou a versão continuar em 1.5.4, baixe PhoneBoxKeyboardAddon-signed-win-x64.zip, extraia em uma pasta vazia e execute install.ps1 com a mesma conta do Windows, sem desinstalar.')
+          }
+          & gh release create $env:RELEASE_TAG @releaseAssets @tagOptions @notes --title "PhoneBox Keyboard Add-on $env:RELEASE_TAG" --generate-notes
           if ($LASTEXITCODE -ne 0) {
             throw 'A criação da release do GitHub falhou.'
           }

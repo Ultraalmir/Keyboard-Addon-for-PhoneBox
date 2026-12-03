@@ -1,6 +1,6 @@
 # PhoneBox Keyboard Add-on
 
-**1.5.5 candidate.** After release, you can try updating from the 1.5.4 settings panel. Reopen the panel and check the version. If it shows 1.5.5, the update is complete. If the panel reports a failure or still shows 1.5.4, download the official 1.5.5 ZIP, extract it into an empty folder and run `install.ps1` under the same Windows account without uninstalling. The 1.5.4 updater may roll back during its startup check.
+**Updating to 1.5.5.** You can try updating from the 1.5.4 settings panel. Reopen the panel and check the version. If it shows 1.5.5, the update is complete. If the panel reports a failure or still shows 1.5.4, download the official 1.5.5 ZIP, extract it into an empty folder and run `install.ps1` under the same Windows account without uninstalling. The 1.5.4 updater may roll back during its startup check.
 
 Independent Windows companion for navigating PhoneBox pages with global keyboard shortcuts. It does not patch, inject into, or replace PhoneBox files.
 

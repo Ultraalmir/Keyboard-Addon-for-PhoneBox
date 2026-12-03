@@ -1,6 +1,8 @@
 # Publicação e manutenção do repositório
 
-## Preparação da 1.5.5
+## Publicação da 1.5.5
+
+A branch `publish/v1.5.5`, criada no commit integrado à `main`, aciona a publicação desta versão. O workflow repete os testes, assina o manifesto e cria a tag no commit testado. O fluxo por tag continua disponível.
 
 1. Abra o PR e aguarde o job Windows. Confira no log o teste do ZIP final em Windows PowerShell, a migração manual da 1.5.4, o rollback com launcher bloqueado e a resposta HTTP real do painel.
 2. Teste a candidata com o PhoneBox em um perfil descartável. Registre versão do Windows, versões de origem/destino, preferências antes/depois e resultado de cada caso de docs/TEST-PLAN.md.
@@ -18,7 +20,7 @@ Este documento é destinado a mantenedores e colaboradores. Usuários finais dev
 
 - URL: https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox
 - Branch principal: `main`
-- Última versão publicada: `1.5.4` (30/11/2026)
+- Última versão publicada: `1.5.5` (02/12/2026)
 - Próxima versão: nenhuma versão posterior anunciada.
 
 ## Requisitos para compilar

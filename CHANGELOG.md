@@ -1,6 +1,6 @@
 ## [Unreleased]
 
-## [1.5.5] - Em preparação
+## [1.5.5] - 2026-12-02
 
 - O pacote exige ProductVersion idêntico à versão da release em ambos os executáveis.
 - O atualizador carrega System.Net.Http no Windows PowerShell, limita o tempo de download e separa confirmação de saúde, rollback e limpeza.
