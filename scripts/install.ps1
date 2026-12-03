@@ -201,19 +201,17 @@ if (($sourceDir -eq $PSScriptRoot) -and -not $isReleasePackage) {
 
 # Encerra a instância anterior antes de substituir os arquivos.
 $installedExecutable = Join-Path $installDir 'PhoneBoxKeyboardAddon.exe'
-$running = Get-Process -Name 'PhoneBoxKeyboardAddon' -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -eq $installedExecutable }
-
-if ($running) {
-    $running | Stop-Process -Force
-
-    $running | ForEach-Object {
-        try {
-            Wait-Process -Id $_.Id -Timeout 5 -ErrorAction SilentlyContinue
+function Stop-InstalledAddon {
+    $running = Get-Process -Name 'PhoneBoxKeyboardAddon' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -eq $installedExecutable }
+    foreach ($process in $running) {
+        if (-not $process.HasExited) {
+            $process.Kill()
+            if (-not $process.WaitForExit(5000)) { throw 'O aplicativo ainda está em execução.' }
         }
-        catch {}
     }
 }
+Stop-InstalledAddon
 
 New-Item -ItemType Directory -Path $installDir -Force | Out-Null
 New-Item -ItemType Directory -Path $settingsDir -Force | Out-Null
@@ -252,7 +250,19 @@ foreach ($file in $runtimeFiles) {
     $destinationDirectory = Split-Path -Parent $destination
 
     New-Item -ItemType Directory -Path $destinationDirectory -Force | Out-Null
-    Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
+    # A rollback can still be starting the old process when the installer begins.
+    # Retry only sharing violations, and only stop the verified installed process.
+    for ($attempt = 0; ; $attempt++) {
+        try {
+            Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
+            break
+        }
+        catch [System.IO.IOException] {
+            if ($attempt -ge 9 -or ($_.Exception.HResult -band 0xffff) -notin @(32, 33)) { throw }
+            Start-Sleep -Milliseconds 500
+            Stop-InstalledAddon
+        }
+    }
 }
 
 # Keep a copy beside the installed application. The extracted package can then
