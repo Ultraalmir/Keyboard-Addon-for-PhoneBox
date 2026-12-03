@@ -1,6 +1,6 @@
 # PhoneBox Keyboard Add-on
 
-**Atualização para a 1.5.5.** Você pode tentar atualizar pelo painel da 1.5.4. Reabra o painel e confira a versão. Se aparecer 1.5.5, a atualização foi concluída. Se o painel informar falha ou voltar a mostrar 1.5.4, baixe o ZIP oficial da 1.5.5, extraia em uma pasta vazia e execute `install.ps1` com a mesma conta do Windows, sem desinstalar. O atualizador da 1.5.4 pode reverter a instalação durante a verificação de inicialização.
+**Para quem usa a 1.5.4:** faça a atualização pelo instalador para evitar o rollback confirmado no painel dessa versão. Extraia o ZIP em uma pasta vazia e execute `install.ps1` com a mesma conta do Windows. Suas configurações são preservadas. Ao reabrir o painel, confira se ele mostra **1.5.5**. [Baixar o ZIP oficial da 1.5.5](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/download/v1.5.5/PhoneBoxKeyboardAddon-signed-win-x64.zip)
 
 🌐 **Site do projeto:** [ultraalmir.github.io/Keyboard-Addon-for-PhoneBox](https://ultraalmir.github.io/Keyboard-Addon-for-PhoneBox/) · [Download mais recente](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/latest)
 
