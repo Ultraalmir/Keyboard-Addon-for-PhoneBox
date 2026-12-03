@@ -1,12 +1,26 @@
 # Publicação e manutenção do repositório
 
+## Publicação da 1.5.5
+
+A branch `publish/v1.5.5`, criada no commit integrado à `main`, aciona a publicação desta versão. O workflow repete os testes, assina o manifesto e cria a tag no commit testado. O fluxo por tag continua disponível.
+
+1. Abra o PR e aguarde o job Windows. Confira no log o teste do ZIP final em Windows PowerShell, a migração manual da 1.5.4, o rollback com launcher bloqueado e a resposta HTTP real do painel.
+2. Teste a candidata com o PhoneBox em um perfil descartável. Registre versão do Windows, versões de origem/destino, preferências antes/depois e resultado de cada caso de docs/TEST-PLAN.md.
+3. Nas notas da release, explique como tentar a atualização pelo painel, conferir a versão após a reinicialização e recuperar pelo ZIP se a 1.5.4 fizer rollback. Registre o resultado da migração com o manifesto final assinado antes de classificá-la como validada.
+4. Antes da tag, revise a proteção das tags v* e habilite releases imutáveis se disponíveis para o repositório. Restrinja criação de tags aos publicadores e bloqueie alteração/exclusão. A regra da main e o teste de ancestralidade no workflow complementam esses controles.
+5. Após aprovação da candidata, registre a data real no CHANGELOG e remova o aviso de candidata dos READMEs mantendo as instruções de migração. O workflow assina o manifesto apenas na publicação. Confira o ZIP assinado, SHA256SUMS.txt e SHA256SUMS.txt.sig.
+
+### Continuidade da chave de atualização
+
+Mantenha uma cópia de recuperação protegida da chave de assinatura. Para rotação planejada, distribua primeiro uma versão de transição assinada pela chave atual que reconheça a próxima chave. Valide a ponte com instalações antigas antes de começar a assinar exclusivamente com a nova chave. Em caso de comprometimento, suspenda a distribuição automática e documente uma reinstalação por canal independente de confiança.
+
 Este documento é destinado a mantenedores e colaboradores. Usuários finais devem seguir as instruções de instalação e uso do `README.md`.
 
 ## Repositório oficial
 
 - URL: https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox
 - Branch principal: `main`
-- Última versão publicada: `1.5.4` (30/11/2026)
+- Última versão publicada: `1.5.5` (02/12/2026)
 - Próxima versão: nenhuma versão posterior anunciada.
 
 ## Requisitos para compilar

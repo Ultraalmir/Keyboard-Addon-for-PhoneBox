@@ -7,9 +7,62 @@ namespace PhoneBoxKeyboardAddon;
 
 internal static class SelfTests
 {
+    private static void TestConfigRecovery(List<string> failures)
+    {
+        var directory = Directory.CreateTempSubdirectory("PhoneBox-config-test-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "settings.json");
+            var store = new ConfigStore(path);
+            var settings = store.Load();
+            settings.UiLanguage = "en";
+            store.Save(settings);
+            using (var locked = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                try { store.Load(); failures.Add("Locked settings were treated as readable."); }
+                catch (IOException) { }
+            }
+            if (store.Load().UiLanguage != "en" || directory.GetFiles("*.corrupt-*").Length != 0)
+                failures.Add("A transient read failure changed valid settings.");
+
+            File.WriteAllText(path, "{");
+            if (store.Load().UiLanguage != "pt-BR" || directory.GetFiles("*.corrupt-*").Length != 1
+                || File.ReadAllText(directory.GetFiles("*.corrupt-*")[0].FullName) != "{")
+                failures.Add("Invalid JSON was not preserved before recovery.");
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    private static async Task TestDownloadLimits(List<string> failures)
+    {
+        using var input = new MemoryStream(new byte[] { 1, 2, 3 });
+        using var output = new MemoryStream();
+        await UpdateManager.CopyDownloadAsync(input, output, 3, CancellationToken.None);
+        if (!input.ToArray().SequenceEqual(output.ToArray())) failures.Add("Incomplete download at the byte limit.");
+        input.Position = 0;
+        try
+        {
+            await UpdateManager.CopyDownloadAsync(input, output, 2, CancellationToken.None);
+            failures.Add("An oversized download was accepted.");
+        }
+        catch (InvalidDataException) { }
+
+        input.Position = 0;
+        using var deadline = new CancellationTokenSource();
+        deadline.Cancel();
+        try
+        {
+            await UpdateManager.CopyDownloadAsync(input, output, 3, deadline.Token);
+            failures.Add("Download ignored cancellation.");
+        }
+        catch (OperationCanceledException) { }
+    }
+
     internal static int Run()
     {
         var failures = new List<string>();
+        TestConfigRecovery(failures);
+        TestDownloadLimits(failures).GetAwaiter().GetResult();
         var defaults = AddonSettings.CreateDefault();
         if (defaults.ShowTrayIcon) failures.Add("O ícone da bandeja deve iniciar oculto por padrão.");
         if (defaults.UiLanguage != "pt-BR") failures.Add("O idioma padrão da interface deve ser Português (Brasil).");
@@ -121,6 +174,7 @@ internal static class SelfTests
         var checksumFixture = System.Text.Encoding.UTF8.GetBytes(transitionManifest);
         var signatureFixture = Convert.FromBase64String(
             "EqhG+tJK9mOa+t4zSVOlh4AY2VEviMaWP0s4ItXKenfLEjHKciE5ar6dv/dPIH/CoPI8FhPqpqRUjSyJxUHtrmXcTjgMbOLrdRgb+3Sf99vlWo6Ogzjrzy3jtvHqNH11/h6vvbg/5tjcVjTexVVwsFtW5wnB0oQ2BdDtM1AnDy2niFfZPSEEViQOmIpSCF61DKBW6lnb5g1mdVxinLg99kPVDpGrAogT93aMGR4nGuJRdgdudnSxefTfgletrp6jYUw2FXxON1CycqRUgpgbHITTj7ubjwCRFvw8SqzQMsI4f8TVQEnE9/9s2Sfcd4h6dEJGr2ThGhmXsPPO0SKwpkRMnfIAGmC9bxJMtzMjOiqIhOVSehazb0RpLo1LVetxuydq6tc6ZwYTpvfrbBwlqq4fpeRJQTvvb3QNAK3posACKaFK4UdU91wmi3jYzNzSbWabObvATwFWx/WkOT/LssfluSnyMQrlpYYGS9kX0IDAuw62PBIlekFlfsIE0QTr");
+        if (UpdateManager.VerifyChecksumSignature(checksumFixture, [])) failures.Add("An empty signature was accepted.");
         if (!UpdateManager.VerifyChecksumSignature(checksumFixture, signatureFixture))
             failures.Add("A assinatura RSA-PSS válida do manifesto de transição com dois pacotes foi recusada.");
         checksumFixture[0] ^= 0x01;

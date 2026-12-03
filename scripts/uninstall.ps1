@@ -157,7 +157,9 @@ if ($RemovePackageFiles) {
     }
 }
 
-$processes = Get-Process -Name 'PhoneBoxKeyboardAddon' -ErrorAction SilentlyContinue
+$installedExecutable = Join-Path $env:LOCALAPPDATA 'Programs\PhoneBoxKeyboardAddon\PhoneBoxKeyboardAddon.exe'
+$processes = Get-Process -Name 'PhoneBoxKeyboardAddon' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -eq $installedExecutable }
 if ($processes) {
     $processes | Stop-Process -Force
     $processes | ForEach-Object {

@@ -94,9 +94,9 @@ zyHuyE1q5GoHk7dYRU1vI4LyihG+vA0mKpTkdVG5uj8hAgMBAAE=
             return (false, "A atualização automática requer a instalação na pasta padrão do usuário. Execute o instalador da release para corrigir esta instalação.");
 
         var tempDir = Path.Combine(Path.GetTempPath(), "PhoneBoxKeyboardAddon-Update-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempDir);
         try
         {
+            Directory.CreateDirectory(tempDir);
             var packagePath = Path.Combine(tempDir, PackageName);
             var checksumPath = Path.Combine(tempDir, ChecksumsName);
             var signaturePath = Path.Combine(tempDir, SignatureName);
@@ -282,7 +282,7 @@ zyHuyE1q5GoHk7dYRU1vI4LyihG+vA0mKpTkdVG5uj8hAgMBAAE=
             || host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static async Task<HttpResponseMessage> SendAssetRequestAsync(string url)
+    private static async Task<HttpResponseMessage> SendAssetRequestAsync(string url, CancellationToken cancellationToken)
     {
         if (!IsTrustedAssetUrl(url))
             throw new InvalidDataException("A URL inicial do asset não pertence à release oficial.");
@@ -291,7 +291,7 @@ zyHuyE1q5GoHk7dYRU1vI4LyihG+vA0mKpTkdVG5uj8hAgMBAAE=
         for (var redirectCount = 0; redirectCount <= 5; redirectCount++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, current);
-            var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (response.StatusCode is System.Net.HttpStatusCode.MovedPermanently
                 or System.Net.HttpStatusCode.Redirect
                 or System.Net.HttpStatusCode.RedirectMethod
@@ -345,23 +345,30 @@ zyHuyE1q5GoHk7dYRU1vI4LyihG+vA0mKpTkdVG5uj8hAgMBAAE=
 
     private static async Task DownloadAsync(string url, string path, long maximumBytes)
     {
-        using var response = await SendAssetRequestAsync(url);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        var token = deadline.Token;
+        using var response = await SendAssetRequestAsync(url, token);
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength is long declaredLength && declaredLength > maximumBytes)
             throw new InvalidDataException("O asset remoto excede o tamanho máximo permitido.");
 
-        await using var source = await response.Content.ReadAsStreamAsync();
+        await using var source = await response.Content.ReadAsStreamAsync(token);
         await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        await CopyDownloadAsync(source, target, maximumBytes, token);
+    }
+
+    internal static async Task CopyDownloadAsync(Stream source, Stream target, long maximumBytes, CancellationToken token)
+    {
         var buffer = new byte[81920];
         long totalBytes = 0;
         while (true)
         {
-            var read = await source.ReadAsync(buffer.AsMemory());
+            var read = await source.ReadAsync(buffer.AsMemory(), token);
             if (read == 0) break;
             totalBytes += read;
             if (totalBytes > maximumBytes)
                 throw new InvalidDataException("O asset remoto excedeu o tamanho máximo permitido durante o download.");
-            await target.WriteAsync(buffer.AsMemory(0, read));
+            await target.WriteAsync(buffer.AsMemory(0, read), token);
         }
     }
 

@@ -18,13 +18,14 @@ $launcherBackup = Join-Path $InstallDirectory ($launcherName + '.backup')
 $log = Join-Path $env:TEMP 'PhoneBoxKeyboardAddon-update.log'
 $resultDir = Join-Path $env:APPDATA 'PhoneBoxKeyboardAddon'
 $resultFile = Join-Path $resultDir 'update-result.txt'
+$updateFailure = $null
 $appReplaced = $false
 $launcherReplaced = $false
 $newProcess = $null
 $launcherWasPresent = $false
 
 function Write-UpdateLog([string]$Message) {
-    Add-Content -LiteralPath $log -Value ("[{0:yyyy-MM-dd HH:mm:ss}] {1}" -f (Get-Date), $Message)
+    try { Add-Content -LiteralPath $log -Value ("[{0:yyyy-MM-dd HH:mm:ss}] {1}" -f (Get-Date), $Message) } catch { Write-Verbose $_.Exception.Message }
 }
 function Write-UpdateResult([string]$Status, [string]$ResultVersion) {
     New-Item -ItemType Directory -Path $resultDir -Force | Out-Null
@@ -119,8 +120,10 @@ function Get-FileProductVersion([string]$Path) {
 
 function Wait-ForNewInstance([System.Diagnostics.Process]$Process, [string]$ExpectedVersion) {
     $portFile = Join-Path $env:APPDATA 'PhoneBoxKeyboardAddon\control-panel.port'
+    Add-Type -AssemblyName System.Net.Http
     $handler = [System.Net.Http.HttpClientHandler]::new()
     $handler.UseProxy = $false
+    $handler.AllowAutoRedirect = $false
     $client = [System.Net.Http.HttpClient]::new($handler)
     $client.Timeout = [TimeSpan]::FromSeconds(2)
     try {
@@ -236,14 +239,21 @@ try {
     $newProcess = Start-Process -FilePath $appTarget -ArgumentList '--background' -WorkingDirectory $InstallDirectory -PassThru
     [void](Wait-ForNewInstance -Process $newProcess -ExpectedVersion $Version)
 
+}
+catch {
+    $updateFailure = $_
+}
+if ($null -eq $updateFailure) {
     Write-UpdateLog 'Nova versão iniciou e respondeu ao endpoint /health com a versão esperada.'
-    if (Test-Path -LiteralPath $appBackup) { Remove-Item -LiteralPath $appBackup -Force }
-    if (Test-Path -LiteralPath $launcherBackup) { Remove-Item -LiteralPath $launcherBackup -Force }
+    foreach ($backup in @($appBackup, $launcherBackup)) {
+        try { if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Force } }
+        catch { Write-UpdateLog ("Backup mantido: " + $_.Exception.Message) }
+    }
     Remove-Item -LiteralPath (Split-Path -Parent $PackagePath) -Recurse -Force -ErrorAction SilentlyContinue
     try { Write-UpdateResult 'success' $Version } catch { Write-UpdateLog ("Falha ao registrar a conclusão da atualização: " + $_.Exception.Message) }
 }
-catch {
-    Write-UpdateLog ("Falha: " + $_.Exception.Message)
+else {
+    Write-UpdateLog ("Falha: " + $updateFailure.Exception.Message)
 
     if ($newProcess -and -not $newProcess.HasExited) {
         try {
@@ -286,4 +296,5 @@ catch {
     foreach ($stageFile in @($appStage, $launcherStage)) {
         if (Test-Path -LiteralPath $stageFile) { Remove-Item -LiteralPath $stageFile -Force -ErrorAction SilentlyContinue }
     }
+    exit 1
 }

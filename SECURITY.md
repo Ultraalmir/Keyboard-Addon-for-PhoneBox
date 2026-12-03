@@ -2,7 +2,7 @@
 
 ## Supported version
 
-Security fixes are applied to the latest stable release of PhoneBox Keyboard Add-on. The current published release is **1.5.4**. Users should update from the official GitHub Releases page and avoid packages obtained from mirrors or third-party sources.
+Security fixes are applied to the latest stable release of PhoneBox Keyboard Add-on. The current published release is **1.5.5**. Users should update from the official GitHub Releases page and avoid packages obtained from mirrors or third-party sources.
 
 ## Reporting a vulnerability
 
@@ -39,6 +39,6 @@ Optional removal of the extracted release folder requires an exact file inventor
 
 ## Known 1.5.4 maintenance note
 
-The 1.5.4 update helper has a rollback edge case in the post-startup backup-cleanup sequence: if deleting the launcher backup fails after the application backup has already been deleted, the cleanup exception can enter rollback without both original backups being available. The new version has already passed its health check at that point, so this is a reliability/rollback consistency defect rather than a failure of the signature check. It is recorded for correction before the next release; see docs/TEST-PLAN.md.
+The 1.5.4 update helper has a rollback edge case in the post-startup backup-cleanup sequence: if deleting the launcher backup fails after the application backup has already been deleted, the cleanup exception can enter rollback without both original backups being available. The new version has already passed its health check at that point, so this is a reliability/rollback consistency defect rather than a failure of the signature check. The helper shipped in 1.5.5 separates cleanup from rollback. Clients upgrading from 1.5.4 still use the old helper for that transition.
 
 The local configuration loader also treats broad read failures as a recoverable configuration-file problem. A transient filesystem or permissions error can therefore be confused with malformed JSON. This should be narrowed so only actual parse/corruption failures trigger backup-and-default recovery.

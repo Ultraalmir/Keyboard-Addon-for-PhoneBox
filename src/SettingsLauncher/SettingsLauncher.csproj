@@ -7,8 +7,9 @@
     <AssemblyName>Abrir-Configuracoes</AssemblyName>
     <Product>PhoneBox Keyboard Add-on - Settings Launcher</Product>
     <Description>Opens the installed PhoneBox Keyboard Add-on settings panel.</Description>
-    <Version>1.5.4</Version>
-    <InformationalVersion>1.5.4</InformationalVersion>
+    <Version>1.5.5</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <InformationalVersion>1.5.5</InformationalVersion>
     <ApplicationIcon>..\PhoneBoxKeyboardAddon\Web\phonebox-keyboard.ico</ApplicationIcon>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

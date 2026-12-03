@@ -1,8 +1,10 @@
 # PhoneBox Keyboard Add-on
 
+**Updating to 1.5.5.** You can try updating from the 1.5.4 settings panel. Reopen the panel and check the version. If it shows 1.5.5, the update is complete. If the panel reports a failure or still shows 1.5.4, download the official 1.5.5 ZIP, extract it into an empty folder and run `install.ps1` under the same Windows account without uninstalling. The 1.5.4 updater may roll back during its startup check.
+
 Independent Windows companion for navigating PhoneBox pages with global keyboard shortcuts. It does not patch, inject into, or replace PhoneBox files.
 
-![Version](https://img.shields.io/badge/version-1.5.4-6478f5) ![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20supported%2010%20LTSC-0078D4) ![License](https://img.shields.io/badge/license-MIT-green)
+![Version](https://img.shields.io/badge/version-1.5.5-6478f5) ![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20supported%2010%20LTSC-0078D4) ![License](https://img.shields.io/badge/license-MIT-green)
 
 🌐 **Project website:** [ultraalmir.github.io/Keyboard-Addon-for-PhoneBox](https://ultraalmir.github.io/Keyboard-Addon-for-PhoneBox/) · [Latest download](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/latest)
 

@@ -67,53 +67,50 @@ internal sealed class NavigationHotkey
     public string Key { get; set; } = "NumAdd";
 }
 
-internal sealed class ConfigStore
+internal sealed class ConfigStore(string? settingsPath = null)
 {
     private readonly object _sync = new();
+
+    private readonly string _settingsPath = settingsPath ?? AddonPaths.SettingsFile;
 
     internal AddonSettings Load()
     {
         lock (_sync)
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+            string json;
             try
             {
-                Directory.CreateDirectory(AddonPaths.DataDirectory);
-                if (!File.Exists(AddonPaths.SettingsFile))
-                {
-                    var defaults = AddonSettings.CreateDefault();
-                    SaveUnsafe(defaults);
-                    return defaults;
-                }
-
-                var json = File.ReadAllText(AddonPaths.SettingsFile);
-                var settings = JsonSerializer.Deserialize<AddonSettings>(json, AddonSettings.JsonOptions)
-                    ?? AddonSettings.CreateDefault();
-                // Compare the serialized representation before and after normalization. This
-                // persists migrations and repairs (missing slots, duplicate positions, bad modifiers,
-                // null navigation bindings, normalized URL) rather than keeping them only in memory.
-                var original = JsonSerializer.Serialize(settings, AddonSettings.JsonOptions);
-                Normalize(settings);
-                var normalized = JsonSerializer.Serialize(settings, AddonSettings.JsonOptions);
-                if (!string.Equals(original, normalized, StringComparison.Ordinal)) SaveUnsafe(settings);
-                return settings;
+                json = File.ReadAllText(_settingsPath);
             }
-            catch (Exception ex)
+            catch (FileNotFoundException)
             {
-                AddonLog.Error("Não foi possível ler settings.json; as configurações padrão serão restauradas.", ex);
-                try
-                {
-                    if (File.Exists(AddonPaths.SettingsFile))
-                    {
-                        var backup = AddonPaths.SettingsFile + ".corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
-                        File.Copy(AddonPaths.SettingsFile, backup, overwrite: false);
-                    }
-                }
-                catch (Exception backupEx) { AddonLog.Warn($"Não foi possível criar backup: {backupEx.Message}"); }
-
                 var defaults = AddonSettings.CreateDefault();
-                try { SaveUnsafe(defaults); } catch (Exception saveEx) { AddonLog.Error("Falha ao restaurar configurações padrão.", saveEx); }
+                SaveUnsafe(defaults);
                 return defaults;
             }
+
+            AddonSettings settings;
+            try
+            {
+                settings = JsonSerializer.Deserialize<AddonSettings>(json, AddonSettings.JsonOptions)
+                    ?? throw new JsonException("Configuração vazia.");
+            }
+            catch (JsonException ex)
+            {
+                var backup = _settingsPath + ".corrupt-" + Guid.NewGuid().ToString("N");
+                File.Copy(_settingsPath, backup);
+                AddonLog.Error("JSON inválido. Cópia preservada em " + backup, ex);
+                var defaults = AddonSettings.CreateDefault();
+                SaveUnsafe(defaults);
+                return defaults;
+            }
+
+            var original = JsonSerializer.Serialize(settings, AddonSettings.JsonOptions);
+            Normalize(settings);
+            if (original != JsonSerializer.Serialize(settings, AddonSettings.JsonOptions))
+                SaveUnsafe(settings);
+            return settings;
         }
     }
 
@@ -121,18 +118,18 @@ internal sealed class ConfigStore
     {
         lock (_sync)
         {
-            Directory.CreateDirectory(AddonPaths.DataDirectory);
+            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
             Normalize(settings);
             SaveUnsafe(settings);
         }
     }
 
-    private static void SaveUnsafe(AddonSettings settings)
+    private void SaveUnsafe(AddonSettings settings)
     {
-        var temp = AddonPaths.SettingsFile + ".tmp";
+        var temp = _settingsPath + ".tmp";
         var json = JsonSerializer.Serialize(settings, AddonSettings.JsonOptions);
         File.WriteAllText(temp, json, new System.Text.UTF8Encoding(false));
-        File.Move(temp, AddonPaths.SettingsFile, overwrite: true);
+        File.Move(temp, _settingsPath, overwrite: true);
     }
 
     internal static void Normalize(AddonSettings settings)
