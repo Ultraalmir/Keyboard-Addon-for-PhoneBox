@@ -32,6 +32,17 @@ try {
     $old = Join-Path $work 'old'
     Expand-Archive $oldZip $old
     & (Join-Path $old 'install.ps1')
+    $readme = Join-Path $package 'README.md'
+    $originalReadme = [IO.File]::ReadAllBytes($readme)
+    try {
+        [IO.File]::AppendAllText($readme, 'changed')
+        try { & (Join-Path $package 'install.ps1'); throw 'Modified package accepted.' }
+        catch { if ($_.Exception.Message -notlike '*ZIP oficial*') { throw } }
+        if ([Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $install $appName)).ProductVersion -notlike '1.5.4*') {
+            throw 'Installer modified the installation before validating the package.'
+        }
+    }
+    finally { [IO.File]::WriteAllBytes($readme, $originalReadme) }
     $settings = Join-Path $data 'settings.json'
     $preferences = '{"schemaVersion":3,"uiLanguage":"en","showTrayIcon":false,"shortcutsEnabled":false}'
     [IO.File]::WriteAllText($settings, $preferences)

@@ -354,6 +354,11 @@ zyHuyE1q5GoHk7dYRU1vI4LyihG+vA0mKpTkdVG5uj8hAgMBAAE=
 
         await using var source = await response.Content.ReadAsStreamAsync(token);
         await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        await CopyDownloadAsync(source, target, maximumBytes, token);
+    }
+
+    internal static async Task CopyDownloadAsync(Stream source, Stream target, long maximumBytes, CancellationToken token)
+    {
         var buffer = new byte[81920];
         long totalBytes = 0;
         while (true)

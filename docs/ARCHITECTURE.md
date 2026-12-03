@@ -1,5 +1,13 @@
 # Architecture
 
+## Comportamento da candidata 1.5.5
+
+O painel mantém a trava de manutenção durante a preparação. Em caso de falha antes da inicialização do helper, o painel libera a trava. Cada download possui prazo de cinco minutos que também abrange a leitura do corpo. A versão publicada dos dois executáveis dentro do ZIP deve coincidir integralmente com a versão da release.
+
+O helper usa Windows PowerShell sem perfil e carrega System.Net.Http antes de consultar a saúde do novo processo. A confirmação de saúde encerra a fase reversível. Falhas de log ou de limpeza posteriores são tratadas separadamente. O helper original da 1.5.4 continua responsável pela primeira tentativa de migração daquele cliente.
+
+O ConfigStore cria os padrões para um arquivo ausente. Se o JSON for inválido, faz uma cópia exclusiva antes de restaurar os padrões. Falhas de acesso, leitura e persistência de migrações são propagadas ao chamador.
+
 PhoneBox Keyboard Add-on is an independent Windows companion. It does not patch, inject into, or replace PhoneBox files.
 
 ## Runtime components

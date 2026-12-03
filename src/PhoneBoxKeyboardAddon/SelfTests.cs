@@ -33,10 +33,36 @@ internal static class SelfTests
         finally { directory.Delete(recursive: true); }
     }
 
+    private static async Task TestDownloadLimits(List<string> failures)
+    {
+        using var input = new MemoryStream(new byte[] { 1, 2, 3 });
+        using var output = new MemoryStream();
+        await UpdateManager.CopyDownloadAsync(input, output, 3, CancellationToken.None);
+        if (!input.ToArray().SequenceEqual(output.ToArray())) failures.Add("Incomplete download at the byte limit.");
+        input.Position = 0;
+        try
+        {
+            await UpdateManager.CopyDownloadAsync(input, output, 2, CancellationToken.None);
+            failures.Add("An oversized download was accepted.");
+        }
+        catch (InvalidDataException) { }
+
+        input.Position = 0;
+        using var deadline = new CancellationTokenSource();
+        deadline.Cancel();
+        try
+        {
+            await UpdateManager.CopyDownloadAsync(input, output, 3, deadline.Token);
+            failures.Add("Download ignored cancellation.");
+        }
+        catch (OperationCanceledException) { }
+    }
+
     internal static int Run()
     {
         var failures = new List<string>();
         TestConfigRecovery(failures);
+        TestDownloadLimits(failures).GetAwaiter().GetResult();
         var defaults = AddonSettings.CreateDefault();
         if (defaults.ShowTrayIcon) failures.Add("O ícone da bandeja deve iniciar oculto por padrão.");
         if (defaults.UiLanguage != "pt-BR") failures.Add("O idioma padrão da interface deve ser Português (Brasil).");
@@ -148,6 +174,7 @@ internal static class SelfTests
         var checksumFixture = System.Text.Encoding.UTF8.GetBytes(transitionManifest);
         var signatureFixture = Convert.FromBase64String(
             "EqhG+tJK9mOa+t4zSVOlh4AY2VEviMaWP0s4ItXKenfLEjHKciE5ar6dv/dPIH/CoPI8FhPqpqRUjSyJxUHtrmXcTjgMbOLrdRgb+3Sf99vlWo6Ogzjrzy3jtvHqNH11/h6vvbg/5tjcVjTexVVwsFtW5wnB0oQ2BdDtM1AnDy2niFfZPSEEViQOmIpSCF61DKBW6lnb5g1mdVxinLg99kPVDpGrAogT93aMGR4nGuJRdgdudnSxefTfgletrp6jYUw2FXxON1CycqRUgpgbHITTj7ubjwCRFvw8SqzQMsI4f8TVQEnE9/9s2Sfcd4h6dEJGr2ThGhmXsPPO0SKwpkRMnfIAGmC9bxJMtzMjOiqIhOVSehazb0RpLo1LVetxuydq6tc6ZwYTpvfrbBwlqq4fpeRJQTvvb3QNAK3posACKaFK4UdU91wmi3jYzNzSbWabObvATwFWx/WkOT/LssfluSnyMQrlpYYGS9kX0IDAuw62PBIlekFlfsIE0QTr");
+        if (UpdateManager.VerifyChecksumSignature(checksumFixture, [])) failures.Add("An empty signature was accepted.");
         if (!UpdateManager.VerifyChecksumSignature(checksumFixture, signatureFixture))
             failures.Add("A assinatura RSA-PSS válida do manifesto de transição com dois pacotes foi recusada.");
         checksumFixture[0] ^= 0x01;
