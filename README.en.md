@@ -50,6 +50,48 @@ The built-in updater was introduced in version 1.5.0. Earlier installations, suc
 
 The settings panel checks stable GitHub Releases. Version 1.5.4 provides a one-time migration bridge: it publishes the legacy package filename so installations on 1.5.3 or earlier can update automatically using their existing SHA-256 verifier. Once 1.5.4 is installed, that updater requires an RSA-PSS signature over the checksum manifest and validates the package SHA-256 before installation. It replaces both the installed main executable and settings launcher, with backup and rollback if the update fails. The add-on closes and restarts automatically; `settings.json` and logs remain untouched. Automatic updates require an installation created by the project installer.
 
+### Recover after a failed update from the 1.5.4 panel
+
+If the panel still shows **1.5.4** after the update attempt has finished, open PowerShell under the same Windows account and paste the entire block. It reuses the cached ZIP when available, otherwise downloads the official 1.5.5 ZIP, and checks its SHA-256 before installation. Keep your current installation in place to preserve your settings. When the panel opens, check that it shows **1.5.5**.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $name = 'PhoneBoxKeyboardAddon-signed-win-x64.zip'
+    $hash = '34fd8e19ea7a71f7c63758e06d43c9f6fc2e931648525597c5878d8ac99a398a'
+    $app = Join-Path $env:LOCALAPPDATA 'Programs\PhoneBoxKeyboardAddon\PhoneBoxKeyboardAddon.exe'
+    $version = (Get-Item -LiteralPath $app).VersionInfo.ProductVersion.Split('+')[0]
+    if ($version -ne '1.5.4') { throw "Expected 1.5.4; found $version." }
+
+    $work = Join-Path $env:TEMP ('PhoneBox-Recovery-' + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $work | Out-Null
+    $zip = Join-Path $work $name
+    $verified = $false
+    foreach ($dir in (Get-ChildItem -LiteralPath $env:TEMP -Directory -Filter 'PhoneBoxKeyboardAddon-Update-*' | Sort-Object LastWriteTime -Descending)) {
+        $cached = Join-Path $dir.FullName $name
+        if (Test-Path -LiteralPath $cached -PathType Leaf) {
+            try {
+                Copy-Item -LiteralPath $cached -Destination $zip -Force
+                $verified = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -eq $hash
+                if ($verified) { break }
+            } catch [System.IO.IOException] { continue }
+        }
+    }
+    if (-not $verified) {
+        $url = "https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/download/v1.5.5/$name"
+        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip
+    }
+    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $hash) { throw 'SHA-256 mismatch.' }
+    $package = Join-Path $work 'package'
+    Expand-Archive -LiteralPath $zip -DestinationPath $package
+    $installer = Join-Path $package 'install.ps1'
+    Unblock-File -LiteralPath $installer
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer -LaunchSettings
+    if ($LASTEXITCODE -ne 0) { throw "Installer exit code: $LASTEXITCODE" }
+    if ((Get-Item -LiteralPath $app).VersionInfo.ProductVersion -ne '1.5.5') { throw 'Check the installed version.' }
+}
+```
+
 ## Requirements
 
 - Windows 11 x64 on a release listed as supported by .NET 10.
