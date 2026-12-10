@@ -1,0 +1,24 @@
+#include <winver.h>
+#include "launcher-version.h"
+1 ICON "phonebox-keyboard.ico"
+1 VERSIONINFO
+FILEVERSION LAUNCHER_VERSION
+PRODUCTVERSION LAUNCHER_VERSION
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "ProductName", "PhoneBox Keyboard Add-on"
+      VALUE "FileDescription", "Open PhoneBox Keyboard Add-on settings"
+      VALUE "FileVersion", LAUNCHER_VERSION_TEXT
+      VALUE "ProductVersion", LAUNCHER_VERSION_TEXT
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 1200
+  END
+END

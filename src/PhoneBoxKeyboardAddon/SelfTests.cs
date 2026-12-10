@@ -66,7 +66,7 @@ internal static class SelfTests
         var defaults = AddonSettings.CreateDefault();
         if (defaults.ShowTrayIcon) failures.Add("O ícone da bandeja deve iniciar oculto por padrão.");
         if (defaults.UiLanguage != "pt-BR") failures.Add("O idioma padrão da interface deve ser Português (Brasil).");
-        if (defaults.SchemaVersion != 3) failures.Add("A configuração padrão deve usar o esquema v3.");
+        if (defaults.SchemaVersion != 4) failures.Add("A configuração padrão deve usar o esquema v4.");
 
         // Fetch Metadata regression: address-bar/ShellExecute navigation may be
         // marked as "none", but only the top-level settings document GET is allowed.
@@ -89,8 +89,8 @@ internal static class SelfTests
         else
         {
             ConfigStore.Normalize(schemaV2);
-            if (schemaV2.SchemaVersion != 3 || schemaV2.ShowTrayIcon)
-                failures.Add("A migração de esquema v2 para v3 não preservou corretamente a preferência do ícone.");
+            if (schemaV2.SchemaVersion != 4 || schemaV2.ShowTrayIcon)
+                failures.Add("A migração de esquema v2 para v4 não preservou corretamente a preferência do ícone.");
         }
 
         var assembly = Assembly.GetExecutingAssembly();
@@ -130,8 +130,8 @@ internal static class SelfTests
                 failures.Add("O helper de desinstalação não valida os hashes imediatamente antes da remoção.");
         }
 
-        if (defaults.Bindings.Count != 10) failures.Add("A configuração padrão não contém dez posições de página.");
-        for (var page = 1; page <= 10; page++)
+        if (defaults.Bindings.Count != 7) failures.Add("A configuração padrão não contém sete posições de página.");
+        for (var page = 1; page <= 7; page++)
         {
             var binding = defaults.Bindings.SingleOrDefault(b => b.Page == page);
             if (binding is null) { failures.Add($"Posição de página {page} ausente."); continue; }
@@ -215,7 +215,7 @@ internal static class SelfTests
             PreviousPage = null!
         };
         ConfigStore.Normalize(legacySettings);
-        if (legacySettings.SchemaVersion != 3 || legacySettings.Bindings.Count != 10
+        if (legacySettings.SchemaVersion != 4 || legacySettings.Bindings.Count != 7
             || legacySettings.NextPage is null || legacySettings.PreviousPage is null
             || legacySettings.Bindings.Single(b => b.Page == 1).Key != "A"
             || legacySettings.Bindings.Single(b => b.Page == 1).Modifiers.Single() != "Alt"
@@ -224,9 +224,33 @@ internal static class SelfTests
         if (SettingsValidator.AllEnabledHotkeys(defaults).Count() != 9)
             failures.Add("A configuração padrão não habilitou sete atalhos diretos e as duas ações relativas.");
         var allTwelve = defaults.DeepClone();
-        foreach (var binding in allTwelve.Bindings) binding.Enabled = true;
+        foreach (var page in new[] { 11, 12, 90 })
+            allTwelve.Bindings.Add(new HotkeyBinding { Page = page, PageId = "stable-" + page, Key = "F" + (allTwelve.Bindings.Count + 1) });
+        ConfigStore.Normalize(allTwelve);
+        var pinned = allTwelve.Bindings.Last();
+        PhoneBoxPage[] reordered = [new(1, pinned.PageId!, "Moved"), new(90, "other", "Other")];
+        if (pinned.Resolve(reordered)?.Position != 1 || pinned.Resolve([reordered[1]]) != null)
+            failures.Add("A página escolhida deve seguir seu ID e respeitar sua remoção.");
+        var empty = defaults.DeepClone();
+        empty.Bindings.Clear();
+        ConfigStore.Normalize(empty);
+        if (empty.Bindings.Count != 0 || SettingsValidator.Validate(empty).Count != 0)
+            failures.Add("A remoção de todos os atalhos diretos deve persistir.");
+        var migrated = defaults.DeepClone();
+        migrated.SchemaVersion = 3;
+        migrated.Bindings.Add(new HotkeyBinding { Page = 10, Enabled = false, Key = "F9" });
+        ConfigStore.Normalize(migrated);
+        if (migrated.Bindings.Last() is not { Page: 10, PageId: null, Key: "F9", Enabled: false })
+            failures.Add("A migração deve preservar atalhos por posição personalizados e desativados.");
         if (SettingsValidator.AllEnabledHotkeys(allTwelve).Count() != 12 || SettingsValidator.Validate(allTwelve).Count != 0)
             failures.Add("Não foi possível habilitar simultaneamente os dez atalhos diretos e as duas ações relativas.");
+        var byPosition = new HotkeyBinding { Page = 3 };
+        var byId = new HotkeyBinding { Page = 15, PageId = "agenda", Enabled = false };
+        if (!SettingsValidator.HasDuplicateDestination([byId, byId], [])
+            || !SettingsValidator.HasDuplicateDestination([byPosition, byPosition], [])
+            || !SettingsValidator.HasDuplicateDestination([byPosition, byId], [new(3, "agenda", "Agenda")])
+            || SettingsValidator.HasDuplicateDestination([byPosition, byId], [new(4, "agenda", "Agenda")]))
+            failures.Add("A reserva de páginas deve considerar ID, posição atual e atalhos desativados.");
         var withNullSlot = defaults.DeepClone();
         withNullSlot.Bindings[0] = null!;
         if (SettingsValidator.Validate(withNullSlot).Count == 0)
@@ -268,9 +292,9 @@ internal static class SelfTests
         traySettings.UiLanguage = "en";
         var json = JsonSerializer.Serialize(traySettings, AddonSettings.JsonOptions);
         var roundTrip = JsonSerializer.Deserialize<AddonSettings>(json, AddonSettings.JsonOptions);
-        if (roundTrip?.Bindings.Count != 10 || roundTrip.NextPage is null || roundTrip.PreviousPage is null
+        if (roundTrip?.Bindings.Count != 7 || roundTrip.NextPage is null || roundTrip.PreviousPage is null
             || roundTrip.ShowTrayIcon != true || roundTrip.UiLanguage != "en")
-            failures.Add("JSON serialization did not preserve the ten shortcuts, relative navigation, tray icon preference, and UI language.");
+            failures.Add("JSON serialization did not preserve the seven shortcuts, relative navigation, tray icon preference, and UI language.");
         var unsupportedLanguage = defaults.DeepClone();
         unsupportedLanguage.UiLanguage = "fr";
         ConfigStore.Normalize(unsupportedLanguage);
@@ -394,13 +418,13 @@ internal static class SelfTests
             // Register a real set before suspending/resuming it. This exercises the
             // RegisterHotKey/UnregisterHotKey lifecycle, not just the dispatcher queue.
             var initialStatuses = manager.Apply(defaults);
-            if (initialStatuses.Count != 12)
-                failures.Add("A aplicação inicial não processou as doze ações de hotkey.");
+            if (initialStatuses.Count != 9)
+                failures.Add("A aplicação inicial não processou as nove ações de hotkey.");
 
             Task<bool> suspendTask = Task.Run(async () => await window.InvokeAsync(() =>
             {
                 var statuses = manager.SetSuspended(true);
-                return manager.IsSuspended && statuses.Count == 12 && statuses.All(status => !status.Registered);
+                return manager.IsSuspended && statuses.Count == 9 && statuses.All(status => !status.Registered);
             }));
             deadline = DateTime.UtcNow.AddSeconds(3);
             while (!suspendTask.IsCompleted && DateTime.UtcNow < deadline)
@@ -414,7 +438,7 @@ internal static class SelfTests
             Task<bool> resumeTask = Task.Run(async () => await window.InvokeAsync(() =>
             {
                 var statuses = manager.SetSuspended(false);
-                return !manager.IsSuspended && statuses.Count == 12;
+                return !manager.IsSuspended && statuses.Count == 9;
             }));
             deadline = DateTime.UtcNow.AddSeconds(3);
             while (!resumeTask.IsCompleted && DateTime.UtcNow < deadline)
@@ -423,7 +447,7 @@ internal static class SelfTests
                 Thread.Sleep(1);
             }
             if (!resumeTask.IsCompleted || !resumeTask.GetAwaiter().GetResult())
-                failures.Add("A reativação não reaplicou as doze ações na thread proprietária da janela.");
+                failures.Add("A reativação não reaplicou as nove ações na thread proprietária da janela.");
 
             var rejectedOffThread = Task.Run(() =>
             {
@@ -442,7 +466,7 @@ internal static class SelfTests
 
         if (failures.Count == 0)
         {
-            AddonLog.Info("Self-test concluído: dez slots, navegação relativa nativa, mapeamento de teclas, validação, contrato JSON de status, recursos do ícone, desinstalação segura, registro/suspensão/reativação de hotkeys e despacho de thread aprovados.");
+            AddonLog.Info("Self-test concluído: atalhos dinâmicos, navegação relativa nativa, mapeamento de teclas, validação, contrato JSON de status, recursos do ícone, desinstalação segura, registro/suspensão/reativação de hotkeys e despacho de thread aprovados.");
             return 0;
         }
 

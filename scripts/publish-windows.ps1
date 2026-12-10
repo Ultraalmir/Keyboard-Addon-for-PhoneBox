@@ -8,13 +8,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $appProject = Join-Path $repoRoot 'src\PhoneBoxKeyboardAddon\PhoneBoxKeyboardAddon.csproj'
-$launcherProject = Join-Path $repoRoot 'src\SettingsLauncher\SettingsLauncher.csproj'
+$launcherSource = Join-Path $repoRoot 'src\SettingsLauncher'
 $appPublishDir = Join-Path $repoRoot 'artifacts\publish'
 $launcherPublishDir = Join-Path $repoRoot 'artifacts\publish-launcher'
 
 Write-Host 'PhoneBox Keyboard Add-on - publicação Windows' -ForegroundColor Cyan
 Write-Host "Projeto principal: $appProject"
-Write-Host "Launcher: $launcherProject"
+Write-Host "Launcher: $launcherSource"
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     throw '.NET 10 SDK não encontrado. Instale em https://dotnet.microsoft.com/download/dotnet/10.0'
@@ -49,10 +49,20 @@ try {
         --output $appPublishDir
     if ($LASTEXITCODE -ne 0) { throw 'Falha na publicação do aplicativo.' }
 
-    dotnet publish $launcherProject --configuration Release --runtime $Runtime --self-contained true `
-        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-        --output $launcherPublishDir
-    if ($LASTEXITCODE -ne 0) { throw 'Falha na publicação do launcher de configurações.' }
+    # Keep the native launcher compatible with the version and size checks in 1.5.5.
+    [xml]$metadata = Get-Content -LiteralPath $appProject -Raw
+    $releaseVersion = [string]$metadata.Project.PropertyGroup.Version
+    $header = "#define LAUNCHER_VERSION " + $releaseVersion.Replace('.', ',') + ",0`n" +
+        '#define LAUNCHER_VERSION_TEXT "' + $releaseVersion + '"'
+    Set-Content -LiteralPath (Join-Path $launcherPublishDir 'launcher-version.h') -Value $header -Encoding ascii
+    $art = Join-Path $repoRoot 'src\PhoneBoxKeyboardAddon\Web'
+    $resource = Join-Path $launcherPublishDir 'launcher.o'
+    $nativeExe = Join-Path $launcherPublishDir 'Abrir-Configuracoes.exe'
+    & windres -I $launcherPublishDir -I $art -O coff -i (Join-Path $launcherSource 'launcher.rc') -o $resource
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar os recursos do launcher.' }
+    & gcc -m64 -Os -s -municode -mwindows (Join-Path $launcherSource 'launcher.c') $resource -lshell32 -lole32 -luuid -o $nativeExe
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na compilação do launcher nativo.' }
+    if ((Get-Item -LiteralPath $nativeExe).Length -lt 100000) { throw 'Launcher incompatível com o atualizador da versão 1.5.5.' }
 
     $appExe = Join-Path $appPublishDir 'PhoneBoxKeyboardAddon.exe'
     $launcherExe = Join-Path $launcherPublishDir 'Abrir-Configuracoes.exe'

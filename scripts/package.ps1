@@ -7,7 +7,6 @@ $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
 $appProject = Join-Path $root 'src\PhoneBoxKeyboardAddon\PhoneBoxKeyboardAddon.csproj'
-$launcherProject = Join-Path $root 'src\SettingsLauncher\SettingsLauncher.csproj'
 $appPublishDir = Join-Path $root 'artifacts\publish'
 $launcherPublishDir = Join-Path $root 'artifacts\publish-launcher'
 $packageDir = Join-Path $root 'artifacts\package'
@@ -50,16 +49,11 @@ function Test-PublishedExecutable {
 }
 
 $appExpectedVersion = Get-ExpectedPublishVersion -ProjectPath $appProject
-$launcherExpectedVersion = Get-ExpectedPublishVersion -ProjectPath $launcherProject
-
-if ($appExpectedVersion -ne $launcherExpectedVersion) {
-    throw "Os projetos informam versões diferentes: aplicativo '$appExpectedVersion' e launcher '$launcherExpectedVersion'."
-}
 
 # Do not silently package old binaries left by a previous build. Re-publish
 # whenever either artifact is missing or its embedded ProductVersion is stale.
 $appIsCurrent = Test-PublishedExecutable -Path $appExe -ExpectedVersion $appExpectedVersion
-$launcherIsCurrent = Test-PublishedExecutable -Path $launcherExe -ExpectedVersion $launcherExpectedVersion
+$launcherIsCurrent = Test-PublishedExecutable -Path $launcherExe -ExpectedVersion $appExpectedVersion
 $sourceIsNewer = $false
 
 if ($appIsCurrent -and $launcherIsCurrent) {
@@ -86,7 +80,7 @@ if (-not $appIsCurrent -or -not $launcherIsCurrent -or $sourceIsNewer) {
     Write-Host 'Artefatos ausentes, desatualizados ou anteriores ao código-fonte; executando nova publicação.' -ForegroundColor Yellow
     & (Join-Path $PSScriptRoot 'publish-windows.ps1')
     $appIsCurrent = Test-PublishedExecutable -Path $appExe -ExpectedVersion $appExpectedVersion
-    $launcherIsCurrent = Test-PublishedExecutable -Path $launcherExe -ExpectedVersion $launcherExpectedVersion
+    $launcherIsCurrent = Test-PublishedExecutable -Path $launcherExe -ExpectedVersion $appExpectedVersion
     if (-not $appIsCurrent -or -not $launcherIsCurrent) {
         throw 'A publicação terminou, mas as versões incorporadas dos executáveis não correspondem aos projetos.'
     }

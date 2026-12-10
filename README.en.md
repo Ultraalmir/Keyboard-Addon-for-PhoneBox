@@ -4,14 +4,14 @@
 
 Independent Windows companion for navigating PhoneBox pages with global keyboard shortcuts. It does not patch, inject into, or replace PhoneBox files.
 
-![Version](https://img.shields.io/badge/version-1.5.5-6478f5) ![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20supported%2010%20LTSC-0078D4) ![License](https://img.shields.io/badge/license-MIT-green)
+![Version](https://img.shields.io/badge/version-1.6.0-6478f5) ![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20supported%2010%20LTSC-0078D4) ![License](https://img.shields.io/badge/license-MIT-green)
 
 🌐 **Project website:** [ultraalmir.github.io/Keyboard-Addon-for-PhoneBox](https://ultraalmir.github.io/Keyboard-Addon-for-PhoneBox/) · [Latest download](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/latest)
 
 
 ## Features
 
-- Up to **10 configurable direct page shortcuts** for the first ten PhoneBox page positions.
+- Seven initial direct shortcuts. Choose a page by name and capture a key combination with **Add new shortcut**. New shortcuts follow the page when it moves.
 - Separately configurable **Next page** and **Previous page** actions that traverse every enabled page, including pages beyond position 10.
 - Key-combination capture from the local HTML settings panel.
 - Global and per-action enable/disable switches.
@@ -26,13 +26,10 @@ Independent Windows companion for navigating PhoneBox pages with global keyboard
 | Action | Default shortcut | Initially enabled |
 |---|---|---|
 | Pages 1–7 | `Ctrl + Numpad 1` through `Ctrl + Numpad 7` | Yes |
-| Page 8 | `Ctrl + Numpad 8` | No |
-| Page 9 | `Ctrl + Numpad 9` | No |
-| Page 10 | `Ctrl + Numpad 0` | No |
 | Next page | `Ctrl + Numpad +` | Yes |
 | Previous page | `Ctrl + Numpad -` | Yes |
 
-All twelve actions can be configured independently in the settings panel. Each hotkey requires at least one modifier (`Ctrl`, `Alt`, `Shift`, or `Win`). Windows can refuse a combination already registered by another application; the panel reports registration conflicts.
+All actions can be configured independently in the settings panel. Each hotkey requires at least one modifier (`Ctrl`, `Alt`, `Shift`, or `Win`). Windows can refuse a combination already registered by another application; the panel reports registration conflicts.
 
 Keep NumLock on when using numeric Numpad keys. The add-on uses the Windows `RegisterHotKey` API and Windows virtual-key codes, so special keys can behave differently depending on keyboard firmware.
 

@@ -27,8 +27,8 @@ try {
     if ((Test-Path $install) -or (Test-Path $data)) { throw 'Expected a clean runner profile.' }
 
     $oldZip = Join-Path $work 'previous.zip'
-    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/download/v1.5.4/PhoneBoxKeyboardAddon-signed-win-x64.zip' -OutFile $oldZip
-    if ((Get-FileHash $oldZip).Hash -ne '0cf740ce4afc7cb6a39bb3841fd77b711cbf6bf94171612b991667c4e59b8fdd') { throw 'Unexpected 1.5.4 fixture.' }
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/download/v1.5.5/PhoneBoxKeyboardAddon-signed-win-x64.zip' -OutFile $oldZip
+    if ((Get-FileHash $oldZip).Hash -ne '34fd8e19ea7a71f7c63758e06d43c9f6fc2e931648525597c5878d8ac99a398a') { throw 'Unexpected 1.5.5 fixture.' }
     $old = Join-Path $work 'old'
     Expand-Archive $oldZip $old
     & (Join-Path $old 'install.ps1')
@@ -38,7 +38,7 @@ try {
         [IO.File]::AppendAllText($readme, 'changed')
         try { & (Join-Path $package 'install.ps1'); throw 'Modified package accepted.' }
         catch { if ($_.Exception.Message -notlike '*ZIP oficial*') { throw } }
-        if ([Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $install $appName)).ProductVersion -notlike '1.5.4*') {
+        if ([Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $install $appName)).ProductVersion -notlike '1.5.5*') {
             throw 'Installer modified the installation before validating the package.'
         }
     }
@@ -50,7 +50,9 @@ try {
     # Exercise rollback after replacing the app but before replacing the launcher.
     $oldAppHash = (Get-FileHash (Join-Path $install $appName)).Hash
     $oldLauncherHash = (Get-FileHash (Join-Path $install $launcherName)).Hash
-    $helper = Join-Path $root 'src\PhoneBoxKeyboardAddon\UpdateHelper.ps1'
+    $helper = Join-Path $work 'UpdateHelper-1.5.5.ps1'
+    Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/d797dba32bccf688577cdd4479aacb6fc5cf6ed2/src/PhoneBoxKeyboardAddon/UpdateHelper.ps1' -OutFile $helper
+    if ((Get-FileHash $helper).Hash -ne 'a84e4bc3cbe8cc43e0ba4aca0c5ceaf5133573bb3701238c4bdc2b8ea31c787a') { throw 'Unexpected 1.5.5 update helper.' }
     function Invoke-TestUpdate {
         $stage = New-Item -ItemType Directory -Path (Join-Path $work ([guid]::NewGuid().ToString()))
         $copy = Join-Path $stage.FullName 'update.zip'
@@ -65,11 +67,12 @@ try {
     $log = Join-Path $env:TEMP 'PhoneBoxKeyboardAddon-update.log'
     if (-not (Select-String -LiteralPath $log -Pattern 'restaurad' -Quiet)) { throw 'Rollback was not exercised.' }
 
-    # Verify the supported manual upgrade path and exercise the corrected helper.
-    & (Join-Path $package 'install.ps1')
-    if ((Get-Content $settings -Raw | ConvertFrom-Json).uiLanguage -ne 'en') { throw 'Manual upgrade lost preferences.' }
+    # Rollback restarts the old instance. The real panel exits before running its helper.
+    Get-Process -Name PhoneBoxKeyboardAddon -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -eq (Join-Path $install $appName) } |
+        ForEach-Object { Stop-Process -Id $_.Id -Force; $_.WaitForExit() }
     Invoke-TestUpdate
-    if ($LASTEXITCODE -ne 0) { throw 'Candidate helper failed.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Update from 1.5.5 failed.' }
     $port = [int](Get-Content (Join-Path $data 'control-panel.port') -Raw)
     $origin = "http://127.0.0.1:$port"
     if ((Invoke-RestMethod "$origin/health").version -ne $version) { throw 'Health version mismatch.' }
@@ -87,7 +90,9 @@ try {
     }
     Invoke-RestMethod "$origin/api/capture" -Method Post -Headers @{'X-PhoneBox-Token'=$token} -ContentType 'application/json' -Body '{"active":false}' | Out-Null
     if ((Get-Content $settings -Raw | ConvertFrom-Json).uiLanguage -ne 'en') { throw 'Update lost preferences.' }
-    Write-Host 'Passed manual migration, replacement rollback, health and HTTP integration.'
+    & (Join-Path $package 'install.ps1')
+    if ((Get-Content $settings -Raw | ConvertFrom-Json).uiLanguage -ne 'en') { throw 'Manual install lost preferences.' }
+    Write-Host 'Passed migration with the 1.5.5 helper, replacement rollback, health and HTTP integration.'
 }
 finally {
     # Only the unique temporary fixture belongs to this test.

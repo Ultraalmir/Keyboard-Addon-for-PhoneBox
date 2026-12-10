@@ -25,6 +25,8 @@ Este documento é destinado a mantenedores e colaboradores. Usuários finais dev
 
 ## Requisitos para compilar
 
+- MinGW-w64 x64 com `gcc` e `windres` no PATH para compilar o launcher nativo. A versão do recurso é obtida do projeto principal.
+
 - Windows 11 x64 em uma versão compatível com .NET 10; ou Windows 10 somente em edições Enterprise/LTSC ainda dentro do ciclo de suporte da Microsoft e compatíveis com .NET 10. Consulte a [matriz de compatibilidade do .NET](https://learn.microsoft.com/dotnet/core/install/windows) e o [ciclo de vida do Windows](https://learn.microsoft.com/windows/release-health/release-information).
 - .NET 10 SDK (10.0.x).
 - Git for Windows para operações de versionamento e publicação.
@@ -103,7 +105,7 @@ Não inclua executáveis locais, arquivos `bin/`, `obj/`, `artifacts/`, logs ou 
 
 O workflow **CI** é acionado em pushes para `main`/`master`, pull requests e execução manual. O job exigível para proteção da branch é `windows-build`. Ele valida a consistência das versões, analisa a sintaxe de todos os scripts PowerShell do instalador e dos helpers, restaura, compila, executa os self-tests, empacota e publica um pacote de teste como artefato. O CI do GitHub não substitui testes manuais que dependem de hotkeys globais, sessão do Windows, conexão real com PhoneBox ou execução do helper de atualização.
 
-Antes de publicar uma Release, confirme que o CI da versão desejada terminou com sucesso. Atualize a versão em todos os pontos de origem: `src/PhoneBoxKeyboardAddon/PhoneBoxKeyboardAddon.csproj` (`Version` e `InformationalVersion`), `src/PhoneBoxKeyboardAddon/AddonPaths.cs` (`ProductInfo.Version`), `src/SettingsLauncher/SettingsLauncher.csproj` e badges dos dois READMEs. Atualize o cabeçalho da versão no `CHANGELOG.md` de `Em preparação` para a data real no formato `YYYY-MM-DD`; atualize também `docs/PUBLISHING.md` para refletir a nova última versão publicada e a próxima versão em preparação, quando existir. Abra um pull request para `main`, aguarde o `windows-build` verde e faça o merge. Confirme que `main` contém o commit que será publicado. O workflow de Release confere a tag, os metadados de versão e a data do changelog antes de compilar. Só então crie e envie a tag correspondente, substituindo `vX.Y.Z` pela versão escolhida:
+Antes de publicar uma Release, confirme que o CI da versão desejada terminou com sucesso. Atualize a versão em todos os pontos de origem: `src/PhoneBoxKeyboardAddon/PhoneBoxKeyboardAddon.csproj` (`Version` e `InformationalVersion`), `src/PhoneBoxKeyboardAddon/AddonPaths.cs` (`ProductInfo.Version`) e badges dos dois READMEs. Atualize o cabeçalho da versão no `CHANGELOG.md` de `Em preparação` para a data real no formato `YYYY-MM-DD`; atualize também `docs/PUBLISHING.md` para refletir a nova última versão publicada e a próxima versão em preparação, quando existir. Abra um pull request para `main`, aguarde o `windows-build` verde e faça o merge. Confirme que `main` contém o commit que será publicado. O workflow de Release confere a tag, os metadados de versão e a data do changelog antes de compilar. Só então crie e envie a tag correspondente, substituindo `vX.Y.Z` pela versão escolhida:
 
 ```powershell
 git tag vX.Y.Z

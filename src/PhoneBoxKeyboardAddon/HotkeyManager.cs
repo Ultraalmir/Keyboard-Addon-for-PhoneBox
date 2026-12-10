@@ -5,9 +5,9 @@ namespace PhoneBoxKeyboardAddon;
 internal sealed class HotkeyManager : IDisposable
 {
     private const uint ModNoRepeat = 0x4000;
-    private const int FirstPageId = 6101; // 6101–6110: direct page slots 1–10.
-    private const int NextPageId = 6111;
-    private const int PreviousPageId = 6112;
+    private const int NextPageId = 1;
+    private const int PreviousPageId = 2;
+    private const int FirstPageId = 3;
     private readonly object _sync = new();
     private readonly SemaphoreSlim _navigationGate = new(1, 1);
     private readonly PhoneBoxClient _client;
@@ -80,14 +80,15 @@ internal sealed class HotkeyManager : IDisposable
     private IReadOnlyList<HotkeyRegistrationStatus> ApplyUnsafe()
     {
         UnregisterAllUnsafe();
-        var result = new List<HotkeyRegistrationStatus>(12);
+        var result = new List<HotkeyRegistrationStatus>(_settings.Bindings.Count + 2);
 
-        foreach (var binding in _settings.Bindings.OrderBy(b => b.Page))
+        for (var i = 0; i < _settings.Bindings.Count; i++)
         {
+            var binding = _settings.Bindings[i];
             var action = new RegisteredHotkey(
-                $"page-{binding.Page}", $"Página {binding.Page}", binding.Enabled,
-                binding.Modifiers, binding.Key, binding.Page, NavigationDirection.None);
-            RegisterOne(FirstPageId + binding.Page - 1, action, result);
+                $"binding-{i}", $"Página {binding.Page}", binding.Enabled,
+                binding.Modifiers, binding.Key, binding, NavigationDirection.None);
+            RegisterOne(FirstPageId + i, action, result);
         }
 
         RegisterOne(NextPageId, new RegisteredHotkey(
@@ -186,29 +187,12 @@ internal sealed class HotkeyManager : IDisposable
                 return;
             }
 
-            var count = pageResult.Pages.Count;
-            var targetPage = action.Page!.Value;
-            string? validationError = targetPage > count
-                ? $"A página {targetPage} não existe entre as {count} páginas habilitadas no PhoneBox."
-                : null;
-
-            if (validationError is not null)
-            {
-                _client.RecordFailure(validationError);
-                return;
-            }
-
-            // Use the stable page ID returned by PhoneBox instead of a numeric path.
-            // This avoids resolving the wrong page when disabled pages exist in the config.
-            var target = pageResult.Pages.FirstOrDefault(p => p.Position == targetPage);
+            var target = action.Binding!.Resolve(pageResult.Pages);
             if (target is null)
             {
-                _client.RecordFailure($"Não foi possível identificar a página habilitada na posição {targetPage}.");
+                _client.RecordFailure("A página configurada está ausente ou desativada no PhoneBox.");
                 return;
             }
-
-            // Direct page shortcuts still resolve the configured position to a stable
-            // PhoneBox page ID; relative navigation is handled by PhoneBox itself.
             await _client.NavigateAsync(settings, target.Id, target.Title);
         }
         catch (Exception ex)
@@ -254,7 +238,7 @@ internal sealed class HotkeyManager : IDisposable
         bool Enabled,
         List<string> Modifiers,
         string Key,
-        int? Page,
+        HotkeyBinding? Binding,
         NavigationDirection Direction);
 
     private enum NavigationDirection { None, Next, Previous }
