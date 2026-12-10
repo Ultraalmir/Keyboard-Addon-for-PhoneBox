@@ -32,22 +32,13 @@ function Get-ProjectMetadata {
 }
 
 $mainProjectPath = Join-Path $repoRoot 'src\PhoneBoxKeyboardAddon\PhoneBoxKeyboardAddon.csproj'
-$launcherProjectPath = Join-Path $repoRoot 'src\SettingsLauncher\SettingsLauncher.csproj'
 $addonPathsPath = Join-Path $repoRoot 'src\PhoneBoxKeyboardAddon\AddonPaths.cs'
 
 $main = Get-ProjectMetadata -Path $mainProjectPath
-$launcher = Get-ProjectMetadata -Path $launcherProjectPath
 
 if ($main.Version -ne $main.InformationalVersion) {
     throw "Version ($($main.Version)) e InformationalVersion ($($main.InformationalVersion)) do aplicativo principal divergem."
 }
-if ($launcher.Version -ne $launcher.InformationalVersion) {
-    throw "Version ($($launcher.Version)) e InformationalVersion ($($launcher.InformationalVersion)) do launcher divergem."
-}
-if ($main.Version -ne $launcher.Version) {
-    throw "A versão do aplicativo ($($main.Version)) difere da versão do launcher ($($launcher.Version))."
-}
-
 $addonPaths = Get-Content -LiteralPath $addonPathsPath -Raw
 $versionMatch = [regex]::Match(
     $addonPaths,

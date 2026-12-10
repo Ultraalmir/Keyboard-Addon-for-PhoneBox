@@ -4,7 +4,7 @@ namespace PhoneBoxKeyboardAddon;
 
 internal sealed class AddonSettings
 {
-    public int SchemaVersion { get; set; } = 3;
+    public int SchemaVersion { get; set; } = 4;
     public string UiLanguage { get; set; } = "pt-BR";
     public bool ShortcutsEnabled { get; set; } = true;
     public bool StartWithWindows { get; set; }
@@ -15,15 +15,13 @@ internal sealed class AddonSettings
     public NavigationHotkey NextPage { get; set; } = CreateNextDefault();
     public NavigationHotkey PreviousPage { get; set; } = CreatePreviousDefault();
 
-    internal static List<HotkeyBinding> CreatePageDefaults() => Enumerable.Range(1, 10)
+    internal static List<HotkeyBinding> CreatePageDefaults() => Enumerable.Range(1, 7)
         .Select(page => new HotkeyBinding
         {
             Page = page,
-            // Preserve the original seven active shortcuts. Slots 8–10 are ready to configure,
-            // but stay disabled until the user assigns a page that exists in PhoneBox.
-            Enabled = page <= 7,
+            Enabled = true,
             Modifiers = ["Ctrl"],
-            Key = page == 10 ? "Num0" : $"Num{page}"
+            Key = $"Num{page}"
         }).ToList();
 
     internal static NavigationHotkey CreateNextDefault() => new()
@@ -54,6 +52,11 @@ internal sealed class AddonSettings
 
 internal sealed class HotkeyBinding
 {
+    internal PhoneBoxPage? Resolve(IReadOnlyList<PhoneBoxPage> pages) => PageId is null
+        ? pages.FirstOrDefault(p => p.Position == Page)
+        : pages.FirstOrDefault(p => p.Id == PageId);
+
+    public string? PageId { get; set; }
     public int Page { get; set; }
     public bool Enabled { get; set; } = true;
     public List<string> Modifiers { get; set; } = ["Ctrl"];
@@ -134,25 +137,14 @@ internal sealed class ConfigStore(string? settingsPath = null)
 
     internal static void Normalize(AddonSettings settings)
     {
-        settings.SchemaVersion = 3;
+        settings.SchemaVersion = 4;
         settings.UiLanguage = string.Equals(settings.UiLanguage, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "pt-BR";
         settings.PhoneBoxUrl = SettingsValidator.TryNormalizePhoneBoxUrl(settings.PhoneBoxUrl, out var normalizedUrl, out _)
             ? normalizedUrl
             : "http://127.0.0.1:8765";
         settings.NavigationStartPage = Math.Clamp(settings.NavigationStartPage, 1, 500);
         settings.Bindings ??= [];
-        settings.Bindings = settings.Bindings
-            .Where(b => b is not null && b.Page is >= 1 and <= 10)
-            .GroupBy(b => b.Page)
-            .Select(g => g.First())
-            .ToList();
-
-        foreach (var defaultBinding in AddonSettings.CreatePageDefaults())
-        {
-            if (settings.Bindings.All(b => b.Page != defaultBinding.Page)) settings.Bindings.Add(defaultBinding);
-        }
-
-        settings.Bindings = settings.Bindings.OrderBy(b => b.Page).ToList();
+        settings.Bindings.RemoveAll(binding => binding is null || binding.Page < 1);
         foreach (var binding in settings.Bindings)
             NormalizeHotkey(binding);
 

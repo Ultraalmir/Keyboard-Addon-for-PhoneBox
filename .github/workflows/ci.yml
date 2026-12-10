@@ -29,6 +29,13 @@ jobs:
         shell: pwsh
         run: .\scripts\validate-powershell.ps1
 
+      - name: Locate MinGW-w64 for the native launcher
+        shell: pwsh
+        run: |
+          $compiler = Get-Command gcc -ErrorAction SilentlyContinue
+          if (-not $compiler) { choco install mingw --yes --no-progress }
+          Get-Command gcc, windres -ErrorAction Stop
+
       - name: Build and run self-tests, including settings launcher
         shell: pwsh
         run: .\scripts\publish-windows.ps1

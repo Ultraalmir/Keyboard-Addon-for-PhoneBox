@@ -1,3 +1,10 @@
+## [1.6.0] - Em preparação
+
+- O painel reserva cada página para um atalho, sinaliza duplicatas existentes e agrupa Capturar e Remover. O botão de adicionar usa o cursor padrão quando desativado.
+- As caixas de seleção de Preferências mantêm o mesmo tamanho quando o texto ocupa várias linhas.
+- Sete atalhos iniciais, adição por ID de página e remoção no painel. Configurações existentes preservam a navegação por posição.
+- Launcher nativo compatível com o atualizador da 1.5.5. Para compilar, instale MinGW-w64 x64 (gcc e windres) além do SDK .NET 10.
+
 ## [Unreleased]
 
 ## [1.5.5] - 2026-12-02

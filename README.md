@@ -6,11 +6,11 @@
 
 Complemento independente para Windows que permite navegar pelas páginas do PhoneBox com atalhos globais de teclado. Não altera, injeta ou substitui arquivos do PhoneBox.
 
-![Versão](https://img.shields.io/badge/version-1.5.5-6478f5) ![Windows](https://img.shields.io/badge/platform-Windows%2011%20%7C%20supported%2010%20LTSC-0078D4) ![License](https://img.shields.io/badge/license-MIT-green)
+![Versão](https://img.shields.io/badge/version-1.6.0-6478f5) ![Windows](https://img.shields.io/badge/platform-Windows%2011%20%7C%20supported%2010%20LTSC-0078D4) ![License](https://img.shields.io/badge/license-MIT-green)
 
 ## Recursos
 
-- Até **10 atalhos diretos configuráveis**, um para cada uma das dez primeiras posições de página do PhoneBox.
+- Sete atalhos diretos iniciais. Em **Adicionar novo atalho**, escolha uma página pelo nome e capture a combinação. Novos atalhos acompanham a página quando ela muda de posição.
 - Atalhos separados e configuráveis para **Próxima página** e **Página anterior**. Eles percorrem a lista inteira de páginas habilitadas, mesmo quando o painel tem mais de dez páginas.
 - Captura de combinações pelo botão **Capturar** da interface HTML local.
 - Ativação/desativação global e individual para cada ação.
@@ -27,13 +27,10 @@ A configuração inicial preserva os sete atalhos da primeira versão e adiciona
 | Ação | Atalho padrão | Estado inicial |
 |---|---|---|
 | Página 1 a 7 | `Ctrl + Numpad 1` a `Ctrl + Numpad 7` | Ativados |
-| Página 8 | `Ctrl + Numpad 8` | Desativado |
-| Página 9 | `Ctrl + Numpad 9` | Desativado |
-| Página 10 | `Ctrl + Numpad 0` | Desativado |
 | Próxima página | `Ctrl + Numpad +` | Ativado |
 | Página anterior | `Ctrl + Numpad -` | Ativado |
 
-Essas combinações são apenas os padrões. O usuário pode capturar outra combinação para cada uma das 12 ações, ativar/desativar ações individualmente e desligar todos os atalhos de uma vez. Pelo menos um modificador (`Ctrl`, `Alt`, `Shift` ou `Win`) é obrigatório. Combinações já registradas pelo Windows ou por outro aplicativo podem ser recusadas; o painel informa o conflito.
+Essas combinações são apenas os padrões. O usuário pode capturar outra combinação para cada ação, ativar/desativar ações individualmente e desligar todos os atalhos de uma vez. Pelo menos um modificador (`Ctrl`, `Alt`, `Shift` ou `Win`) é obrigatório. Combinações já registradas pelo Windows ou por outro aplicativo podem ser recusadas; o painel informa o conflito.
 
 Para teclas numéricas do teclado numérico, mantenha o NumLock ligado. O sistema usa `RegisterHotKey` e os códigos virtuais do Windows, portanto teclas especiais do teclado podem ter comportamento diferente conforme o firmware do dispositivo.
 

@@ -384,10 +384,9 @@ internal sealed class LocalSettingsServer : IDisposable
             var data = DeserializeBody<ConnectionRequest>(request.Body);
             var candidate = _store.Load();
             candidate.PhoneBoxUrl = data.PhoneBoxUrl?.Trim() ?? "";
-            var errors = SettingsValidator.Validate(candidate);
-            if (errors.Count > 0) throw new HttpInputException(400, string.Join(" ", errors));
-            if (SettingsValidator.TryNormalizePhoneBoxUrl(candidate.PhoneBoxUrl, out var normalizedPhoneBoxUrl, out _))
-                candidate.PhoneBoxUrl = normalizedPhoneBoxUrl;
+            if (!SettingsValidator.TryNormalizePhoneBoxUrl(candidate.PhoneBoxUrl, out var normalizedPhoneBoxUrl, out var urlError))
+                throw new HttpInputException(400, urlError);
+            candidate.PhoneBoxUrl = normalizedPhoneBoxUrl;
             var result = await _phoneBox.CheckConnectionAsync(candidate);
             await WriteJsonAsync(stream, result.Success ? 200 : 503,
                 new { success = result.Success, message = result.Message }, cancellationToken);
@@ -403,6 +402,12 @@ internal sealed class LocalSettingsServer : IDisposable
             var errors = SettingsValidator.Validate(settings);
             if (errors.Count > 0) throw new HttpInputException(400, string.Join(" ", errors));
 
+            if (settings.Bindings.Any(b => b.PageId is null) && settings.Bindings.Any(b => b.PageId is not null))
+            {
+                var listing = await _phoneBox.GetPagesAsync(settings);
+                if (listing.Success && SettingsValidator.HasDuplicateDestination(settings.Bindings, listing.Pages))
+                    throw new HttpInputException(400, SettingsValidator.DuplicateDestinationMessage);
+            }
             await _configGate.WaitAsync(cancellationToken);
             try
             {
@@ -462,15 +467,15 @@ internal sealed class LocalSettingsServer : IDisposable
 
         if (request.Method == "POST" && path == "/api/test")
         {
-            var data = DeserializeBody<TestRequest>(request.Body);
-            if (data.Page is < 1 or > 10) throw new HttpInputException(400, "A página de teste deve estar entre 1 e 10.");
+            var data = DeserializeBody<HotkeyBinding>(request.Body);
+            if (data.Page < 1) throw new HttpInputException(400, "A página de teste deve ser positiva.");
             var settings = _store.Load();
             var pages = await _phoneBox.GetPagesAsync(settings, forceRefresh: true);
-            var target = pages.Pages.FirstOrDefault(p => p.Position == data.Page);
+            var target = data.Resolve(pages.Pages);
             if (!pages.Success || target is null)
             {
                 await WriteJsonAsync(stream, 503,
-                    new { success = false, message = pages.Message }, cancellationToken);
+                    new { success = false, message = pages.Success ? "Página ausente ou desativada." : pages.Message }, cancellationToken);
                 return;
             }
             var result = await _phoneBox.NavigateAsync(settings, target.Id, target.Title);
@@ -835,7 +840,6 @@ internal sealed class LocalSettingsServer : IDisposable
     }
 
     private sealed record HttpRequestData(string Method, string Path, Dictionary<string, string> Headers, string Body);
-    private sealed class TestRequest { public int Page { get; set; } }
     private sealed class CaptureRequest { public bool Active { get; set; } }
     private sealed class ConnectionRequest { public string? PhoneBoxUrl { get; set; } }
     private sealed class HttpInputException(int statusCode, string message) : Exception(message)

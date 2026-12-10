@@ -8,9 +8,9 @@ internal static class SettingsValidator
         if (!TryNormalizePhoneBoxUrl(settings.PhoneBoxUrl, out _, out var urlError))
             errors.Add(urlError);
 
-        if (settings.Bindings is null || settings.Bindings.Count != 10)
+        if (settings.Bindings is null)
         {
-            errors.Add("A configuração precisa conter exatamente dez posições de atalho para páginas.");
+            errors.Add("A lista de atalhos está ausente.");
             return errors;
         }
         if (settings.Bindings.Any(b => b is null))
@@ -19,9 +19,10 @@ internal static class SettingsValidator
             return errors;
         }
 
-        var pages = settings.Bindings.Select(b => b.Page).ToArray();
-        if (!Enumerable.Range(1, 10).All(p => pages.Count(v => v == p) == 1))
-            errors.Add("Cada posição de página de 1 a 10 deve aparecer exatamente uma vez.");
+        if (settings.Bindings.Any(b => b.Page < 1 || (b.PageId != null && string.IsNullOrWhiteSpace(b.PageId))))
+            errors.Add("Escolha uma página válida para cada atalho.");
+        if (HasDuplicateDestination(settings.Bindings, []))
+            errors.Add(DuplicateDestinationMessage);
         if (settings.NavigationStartPage is < 1 or > 500)
             errors.Add("A posição inicial da navegação deve estar entre 1 e 500.");
         if (settings.NextPage is null || settings.PreviousPage is null)
@@ -40,6 +41,22 @@ internal static class SettingsValidator
             if (!combinations.Add(key)) errors.Add($"A combinação {HotkeyCatalog.DisplayCombination(item.Modifiers, item.Key)} está repetida.");
         }
         return errors;
+    }
+
+    internal const string DuplicateDestinationMessage = "Já existe um atalho para esta página. Remova uma das combinações repetidas.";
+
+    internal static bool HasDuplicateDestination(List<HotkeyBinding> bindings, IReadOnlyList<PhoneBoxPage> pages)
+    {
+        var destinations = new HashSet<string>(StringComparer.Ordinal);
+        var positions = new HashSet<int>();
+        var pageIds = pages.ToDictionary(page => page.Position, page => page.Id);
+        foreach (var binding in bindings)
+        {
+            var id = binding.PageId ?? pageIds.GetValueOrDefault(binding.Page);
+            if (id is null ? !positions.Add(binding.Page) : !destinations.Add(id))
+                return true;
+        }
+        return false;
     }
 
     internal static IEnumerable<(string Label, bool Enabled, List<string> Modifiers, string Key)> AllEnabledHotkeys(AddonSettings settings)
