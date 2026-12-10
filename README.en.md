@@ -1,6 +1,6 @@
 # PhoneBox Keyboard Add-on
 
-**Upgrading from 1.5.4:** use the installer to avoid the confirmed rollback in that version's settings panel. Extract the ZIP into an empty folder and run `install.ps1` under the same Windows account. Your settings are preserved. Reopen the panel and check that it shows **1.5.5**. [Download the official 1.5.5 ZIP](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/download/v1.5.5/PhoneBoxKeyboardAddon-signed-win-x64.zip)
+**Updating to 1.6.0.** From 1.5.5, check for updates in the settings panel and select **Update now**. From 1.5.4, extract the ZIP into an empty folder and run `install.ps1` under the same Windows account. [Download the official ZIP](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/latest/download/PhoneBoxKeyboardAddon-signed-win-x64.zip)
 
 Independent Windows companion for navigating PhoneBox pages with global keyboard shortcuts. It does not patch, inject into, or replace PhoneBox files.
 

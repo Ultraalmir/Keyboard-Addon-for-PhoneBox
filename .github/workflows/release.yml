@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    branches: [publish/v1.5.5]
+    branches: [publish/v1.6.0]
     tags:
       - 'v*'
 
@@ -13,7 +13,7 @@ jobs:
   release-windows:
     runs-on: windows-latest
     env:
-      RELEASE_TAG: ${{ github.ref == 'refs/heads/publish/v1.5.5' && 'v1.5.5' || github.ref_name }}
+      RELEASE_TAG: ${{ github.ref == 'refs/heads/publish/v1.6.0' && 'v1.6.0' || github.ref_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,14 +86,14 @@ jobs:
           }
 
           $tagOptions = @('--verify-tag')
-          if ($env:GITHUB_REF -eq 'refs/heads/publish/v1.5.5') {
-            $existing = git ls-remote --tags origin refs/tags/v1.5.5
-            if ($LASTEXITCODE -ne 0 -or $existing) { throw 'Expected v1.5.5 to be a new tag.' }
+          if ($env:GITHUB_REF -eq 'refs/heads/publish/v1.6.0') {
+            $existing = git ls-remote --tags origin refs/tags/v1.6.0
+            if ($LASTEXITCODE -ne 0 -or $existing) { throw 'Expected v1.6.0 to be a new tag.' }
             $tagOptions = @('--target', $env:GITHUB_SHA)
           }
           $notes = @()
-          if ($env:RELEASE_TAG -eq 'v1.5.5') {
-            $notes = @('--notes', 'Você pode tentar atualizar pelo painel da 1.5.4. Reabra o painel e confira a versão. Se houver falha ou a versão continuar em 1.5.4, baixe PhoneBoxKeyboardAddon-signed-win-x64.zip, extraia em uma pasta vazia e execute install.ps1 com a mesma conta do Windows, sem desinstalar.')
+          if ($env:RELEASE_TAG -eq 'v1.6.0') {
+            $notes = @('--notes', 'A versão 1.6.0 traz sete atalhos iniciais, seleção de páginas por nome e um launcher nativo menor. Na 1.5.5, abra o painel, verifique as atualizações e escolha Atualizar. Após a reinicialização, confira a versão 1.6.0.')
           }
           & gh release create $env:RELEASE_TAG @releaseAssets @tagOptions @notes --title "PhoneBox Keyboard Add-on $env:RELEASE_TAG" --generate-notes
           if ($LASTEXITCODE -ne 0) {
