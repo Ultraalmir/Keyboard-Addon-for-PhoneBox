@@ -133,10 +133,6 @@ O atualizador verifica a assinatura RSA-PSS de `SHA256SUMS.txt` usando a chave p
 
 A chave privada de produção deve ser armazenada em local seguro, com acesso restrito e backup protegido. Não a coloque em arquivos versionados, artefatos públicos, logs ou variáveis não secretas. A rotação exige publicar a nova chave pública no aplicativo e manter a chave privada correspondente no secret antes de lançar a versão que exige a nova assinatura.
 
-## GitHub Pages
-
-A página estática fica em `site/` e é publicada pelo workflow `.github/workflows/pages.yml` quando há alterações em `site/**` ou no próprio workflow. Para testar manualmente, use **Actions → Deploy project website → Run workflow**. As configurações do repositório devem usar **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-
 ## Checklist do mantenedor
 
 1. Valide as versões e a sintaxe dos scripts com `scripts\validate-version.ps1` e `scripts\validate-powershell.ps1`.
@@ -147,7 +143,6 @@ A página estática fica em `site/` e é publicada pelo workflow `.github/workfl
 6. Envie as alterações por pull request. Antes do merge, exija o job `windows-build` no ruleset `Protect main` e confirme que o CI está verde. A existência do workflow, por si só, não torna o status obrigatório.
 7. Só depois do merge e da confirmação do commit em `main`, crie a tag de Release. O workflow também exige data real no cabeçalho do changelog.
 8. Após a publicação, confira os arquivos, o checksum, a assinatura e as notas em GitHub Releases.
-9. Se o site tiver sido modificado, confira também a execução do workflow GitHub Pages e a página pública.
-10. Teste o launcher com e sem instalação, nas cópias da pasta extraída e da pasta instalada, além das combinações de desinstalação (preservar dados, remover dados e remover também a pasta extraída). Acrescente um arquivo pessoal e altere um arquivo do pacote para confirmar que o manifesto bloqueia a remoção da pasta.
+9. Teste o launcher com e sem instalação, nas cópias da pasta extraída e da pasta instalada, além das combinações de desinstalação (preservar dados, remover dados e remover também a pasta extraída). Acrescente um arquivo pessoal e altere um arquivo do pacote para confirmar que o manifesto bloqueia a remoção da pasta.
 
 Para instalações 1.5.2, a atualização incremental não conhece o caminho onde o ZIP foi extraído. Para habilitar a remoção opcional da pasta antiga, extraia o ZIP 1.5.3 sobre o mesmo diretório e execute `install.ps1` nesse local. Se o pacote 1.5.3 for extraído em outro diretório, o caminho antigo não poderá ser inferido e precisará ser removido manualmente.
