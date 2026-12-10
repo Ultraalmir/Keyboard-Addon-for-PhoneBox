@@ -1,4 +1,4 @@
-## [1.6.0] - Em preparação
+## [1.6.0] - 2026-12-09
 
 - O painel reserva cada página para um atalho, sinaliza duplicatas existentes e agrupa Capturar e Remover. O botão de adicionar usa o cursor padrão quando desativado.
 - As caixas de seleção de Preferências mantêm o mesmo tamanho quando o texto ocupa várias linhas.
