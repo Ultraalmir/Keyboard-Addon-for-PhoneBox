@@ -2,7 +2,7 @@
 
 **Atualização para 1.6.0.** Na 1.5.5, abra o painel e clique em **Verificar novamente** e **Atualizar agora**. Na 1.5.4, extraia o ZIP em uma pasta vazia e execute `install.ps1` com a mesma conta do Windows. [Baixar o ZIP oficial](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/latest/download/PhoneBoxKeyboardAddon-signed-win-x64.zip)
 
-🌐 **Site do projeto:** [ultraalmir.github.io/Keyboard-Addon-for-PhoneBox](https://ultraalmir.github.io/Keyboard-Addon-for-PhoneBox/) · [Download mais recente](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/latest)
+[Download mais recente](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox/releases/latest)
 
 Complemento independente para Windows que permite navegar pelas páginas do PhoneBox com atalhos globais de teclado. Não altera, injeta ou substitui arquivos do PhoneBox.
 
